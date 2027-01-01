@@ -30,14 +30,117 @@
 /// filtering (see `scim_filter.dart`), paging with `startIndex` and `count`,
 /// `attributes` and `excludedAttributes`; and the three discovery endpoints.
 /// Not supported, and said so in the service provider configuration: bulk
-/// operations, sorting, ETags, `/Me`, `.search`, and changing passwords.
+/// operations, sorting, `/Me`, `.search`, and changing passwords.
+///
+/// ## Versions and `If-Match`
+///
+/// Every resource carries `meta.version` (`W/"<n>"`, answered as the `ETag`
+/// header too). A PUT, PATCH or DELETE that sends `If-Match` is applied only
+/// while the resource still has one of the versions it names (or any, for
+/// `*`); otherwise it is refused with `412 Precondition Failed`
+/// (`scim.precondition_failed`) and nothing changes. A request without
+/// `If-Match` is applied unconditionally.
+///
+/// ## A domain user store
+///
+/// Over a [TomScimQueryStore] — a store mapping SCIM onto the application's
+/// own users, groups and organizations — the service never reads every
+/// resource: a query hands the store the parsed filter and the page, a user's
+/// groups come from [TomScimQueryStore.groupsOf], and account matching
+/// ([matchExisting]) from [TomScimQueryStore.findMatches]. Three settings
+/// shape what a change does to a domain account:
+///
+/// | Setting | Effect |
+/// | ------- | ------ |
+/// | [userDeletion] | `freeze`: a DELETE of a user sets `active: false` (the store freezes the account) instead of deleting it |
+/// | [matchExisting] | a created user that is the same person as an existing account (same `externalId` or primary e-mail) is linked to it: the account is replaced and keeps its id; two or more candidates refuse the request `409 uniqueness` (`scim.match_ambiguous`) and nothing is created |
+/// | [origin] | the origin the store records on what SCIM creates — `scim` by default — read from [TomScimContext.current] |
+///
+/// Uniqueness of a name is the store's scope: [TomScimStore.findByName]
+/// answers within it (a tenant, an organization), and a store may refuse a
+/// write with `scim.uniqueness` itself — an e-mail unique in the tenant, say.
+///
+/// ## Who did it
+///
+/// Every write runs under a [TomScimContext]: the [TomScimActor] the request
+/// was admitted as and the [origin]. After a change the [audit] hook receives
+/// a [TomScimAuditEvent] naming that actor; by default it is written to the
+/// framework's audit trail (`TomAuditTrail`) when one is installed.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:tom_core_kernel/tom_core_kernel.dart';
+
+import '../audit/audit_record.dart';
+import '../audit/audit_trail.dart';
 import '../cache/cache_invalidation.dart';
+import 'scim_auth.dart';
 import 'scim_filter.dart';
 import 'scim_resource.dart';
+
+/// What a DELETE of a user does.
+enum TomScimUserDeletion {
+  /// Deletes the user (the default).
+  delete,
+
+  /// Freezes the user: `active` becomes `false`, the account stays.
+  freeze,
+}
+
+/// The context every write of the SCIM service runs in, for the store: who
+/// asked and with which origin.
+class TomScimContext {
+  /// The context of [actor] writing with [origin].
+  const TomScimContext({required this.origin, this.actor});
+
+  /// The admitted caller, or `null` when the service is called directly.
+  final TomScimActor? actor;
+
+  /// The origin a store records on what SCIM creates — `scim` by default.
+  final String origin;
+
+  /// The context of the write in progress, or `null` outside one.
+  static TomScimContext? get current =>
+      Zone.current[TomScimContext] as TomScimContext?;
+}
+
+/// One change the SCIM service made, for the [TomScimService.audit] hook.
+class TomScimAuditEvent {
+  /// Creates the event.
+  const TomScimAuditEvent({
+    required this.operation,
+    required this.type,
+    required this.id,
+    required this.name,
+    required this.actor,
+    this.before,
+    this.after,
+  });
+
+  /// `create`, `link` (an existing account matched), `replace`, `patch`,
+  /// `delete` or `freeze`.
+  final String operation;
+
+  /// The resource type.
+  final TomScimResourceType type;
+
+  /// The resource's id.
+  final String id;
+
+  /// Its name — `userName` or `displayName`.
+  final String name;
+
+  /// Who did it, or `null` when the service was called directly.
+  final TomScimActor? actor;
+
+  /// The document before the change, or `null` for a creation.
+  final Map<String, Object?>? before;
+
+  /// The document after the change, or `null` for a deletion.
+  final Map<String, Object?>? after;
+}
 
 /// The SCIM service provider over a [TomScimStore].
 class TomScimService {
@@ -45,8 +148,93 @@ class TomScimService {
   ///
   /// [revoke] withdraws a user's sessions on a deprovisioning change;
   /// `TomCacheInvalidator.revokePrincipal` by default.
-  TomScimService(this.store, {Future<void> Function(String username)? revoke})
-    : revoke = revoke ?? TomCacheInvalidator.revokePrincipal;
+  ///
+  /// [userDeletion], [matchExisting] and [origin] shape writes to a domain
+  /// store (see the library documentation); [audit] receives every change —
+  /// by default [recordInAuditTrail].
+  TomScimService(
+    this.store, {
+    Future<void> Function(String username)? revoke,
+    this.userDeletion = TomScimUserDeletion.delete,
+    this.matchExisting = false,
+    this.origin = 'scim',
+    Future<void> Function(TomScimAuditEvent event)? audit,
+  }) : revoke = revoke ?? TomCacheInvalidator.revokePrincipal,
+       audit = audit ?? recordInAuditTrail;
+
+  /// What a DELETE of a user does.
+  final TomScimUserDeletion userDeletion;
+
+  /// Whether a created user is linked to an existing account that is the same
+  /// person ([TomScimQueryStore.findMatches]); only over a query store.
+  final bool matchExisting;
+
+  /// The origin the store records on what SCIM creates.
+  final String origin;
+
+  /// Receives every change after it is made.
+  final Future<void> Function(TomScimAuditEvent event) audit;
+
+  /// The default [audit]: writes [event] to the framework's audit trail when
+  /// one is installed, attributed to the event's actor.
+  static Future<void> recordInAuditTrail(TomScimAuditEvent event) async {
+    if (!TomAuditTrail.isEnabled) return;
+    final actor = event.actor;
+    await TomAuditTrail.record(
+      TomAuditRecord(
+        id: TomAuditTrail.newAuditRecordId(),
+        timestamp: tomNow(),
+        actor: actor == null
+            ? TomAuditActor.fromCurrentZone()
+            : actor.principal != null
+            ? TomAuditActor.fromPrincipal(actor.principal)
+            : TomAuditActor(username: actor.username, authenticated: true),
+        action: switch (event.operation) {
+          'create' => TomAuditAction.create,
+          'delete' => TomAuditAction.delete,
+          _ => TomAuditAction.update,
+        },
+        target: 'scim.${event.type.resourceName}',
+        targetKey: event.id,
+        outcome: TomAuditOutcome.succeeded,
+        requestId: TomAuditTrail.currentRequestId(),
+        tenant: TomTenantContext.currentId,
+        before: event.before ?? const {},
+        after: event.after ?? const {},
+        detail: 'SCIM ${event.operation} of ${event.name}',
+      ),
+    );
+  }
+
+  Future<T> _write<T>(Future<T> Function() body) => runZoned(
+    body,
+    zoneValues: {
+      TomScimContext: TomScimContext(
+        origin: origin,
+        actor: TomScimActor.current,
+      ),
+    },
+  );
+
+  Future<void> _audited(
+    String operation,
+    TomScimResourceType type,
+    TomScimResource? before,
+    TomScimResource? after,
+  ) => audit(
+    TomScimAuditEvent(
+      operation: operation,
+      type: type,
+      id: (after ?? before)!.id,
+      name: (after ?? before)!.name,
+      actor: TomScimActor.current,
+      before: before?.document,
+      after: after?.document,
+    ),
+  );
+
+  TomScimQueryStore? get _queryStore =>
+      store is TomScimQueryStore ? store as TomScimQueryStore : null;
 
   /// Where the resources are kept.
   final TomScimStore store;
@@ -72,9 +260,35 @@ class TomScimService {
     String base,
   ) async {
     final document = await _clientDocument(type, body);
+    final queryStore = _queryStore;
+    if (matchExisting &&
+        queryStore != null &&
+        type == TomScimResourceType.user) {
+      final matches = await queryStore.findMatches(document);
+      if (matches.length > 1) {
+        throw TomScimException(
+          'scim.match_ambiguous',
+          'The user matches ${matches.length} existing accounts; none is '
+              'linked until an administrator resolves the match.',
+          status: 409,
+          scimType: 'uniqueness',
+        );
+      }
+      if (matches.length == 1) {
+        final existing = matches.single;
+        await _requireUniqueName(type, document, exceptId: existing.id);
+        final linked = await _write(
+          () => store.replace(type, existing.id, document),
+        );
+        await _afterChange(type, existing, linked);
+        await _audited('link', type, existing, linked);
+        return _representation(linked!, base);
+      }
+    }
     await _requireUniqueName(type, document, exceptId: null);
-    final created = await store.create(type, document);
+    final created = await _write(() => store.create(type, document));
     await _afterChange(type, null, created);
+    await _audited('create', type, null, created);
     return _representation(created, base);
   }
 
@@ -107,6 +321,32 @@ class TomScimService {
     final parsed = filter == null || filter.trim().isEmpty
         ? null
         : TomScimFilter.parse(filter, type);
+    final start = startIndex == null || startIndex < 1 ? 1 : startIndex;
+    final size = count == null || count < 0
+        ? defaultCount
+        : (count > maxCount ? maxCount : count);
+    final queryStore = _queryStore;
+    if (queryStore != null) {
+      final page = await queryStore.query(
+        type,
+        TomScimQuery(filter: parsed, startIndex: start, count: size),
+      );
+      final resources = page.resources.take(size).toList();
+      return {
+        'schemas': [TomScimSchemas.listResponse],
+        'totalResults': page.totalResults,
+        'startIndex': start,
+        'itemsPerPage': resources.length,
+        'Resources': [
+          for (final resource in resources)
+            _project(
+              await _representation(resource, base),
+              attributes,
+              excludedAttributes,
+            ),
+        ],
+      };
+    }
     final candidates = await _candidates(type, parsed);
     final groups = type == TomScimResourceType.user
         ? await store.list(TomScimResourceType.group)
@@ -118,10 +358,6 @@ class TomScimService {
         matched.add(representation);
       }
     }
-    final start = startIndex == null || startIndex < 1 ? 1 : startIndex;
-    final size = count == null || count < 0
-        ? defaultCount
-        : (count > maxCount ? maxCount : count);
     final page = matched.skip(start - 1).take(size).toList();
     return {
       'schemas': [TomScimSchemas.listResponse],
@@ -136,25 +372,34 @@ class TomScimService {
   }
 
   /// Replaces the resource [id] of [type] with the request [body] (PUT).
+  ///
+  /// [ifMatch] is the request's `If-Match` header: a stale version refuses
+  /// the request with `scim.precondition_failed` (412).
   Future<Map<String, Object?>> replace(
     TomScimResourceType type,
     String id,
     Object? body,
-    String base,
-  ) async {
+    String base, {
+    String? ifMatch,
+  }) async {
     final before = await _require(type, id);
+    _requireMatch(before, ifMatch);
     final document = await _clientDocument(type, body);
-    return _write(type, before, document, base);
+    return _store(type, before, document, base, 'replace');
   }
 
   /// Applies the PATCH request [body] to the resource [id] of [type].
+  ///
+  /// [ifMatch] as for [replace].
   Future<Map<String, Object?>> patch(
     TomScimResourceType type,
     String id,
     Object? body,
-    String base,
-  ) async {
+    String base, {
+    String? ifMatch,
+  }) async {
     final before = await _require(type, id);
+    _requireMatch(before, ifMatch);
     if (body is! Map || body['Operations'] is! List) {
       throw TomScimException(
         'scim.invalid_syntax',
@@ -177,17 +422,62 @@ class TomScimService {
       _TomScimPatch(type).apply(working, operation.cast<String, Object?>());
     }
     final document = await _clientDocument(type, working);
-    return _write(type, before, document, base);
+    return _store(type, before, document, base, 'patch');
   }
 
   /// Deletes the resource [id] of [type]; throws `scim.not_found`.
-  Future<void> delete(TomScimResourceType type, String id) async {
+  ///
+  /// A user is frozen instead (`active: false`) under
+  /// [TomScimUserDeletion.freeze]. [ifMatch] as for [replace].
+  Future<void> delete(
+    TomScimResourceType type,
+    String id, {
+    String? ifMatch,
+  }) async {
     final before = await _require(type, id);
-    await store.delete(type, id);
+    _requireMatch(before, ifMatch);
+    if (type == TomScimResourceType.user &&
+        userDeletion == TomScimUserDeletion.freeze) {
+      final document = Map<String, Object?>.of(before.document);
+      document[scimKeyOf(document, 'active') ?? 'active'] = false;
+      final frozen = await _write(() => store.replace(type, id, document));
+      await _afterChange(type, before, frozen);
+      await _audited('freeze', type, before, frozen);
+      return;
+    }
+    await _write(() => store.delete(type, id));
     if (type == TomScimResourceType.user) {
       await _removeMemberEverywhere(id);
     }
     await _afterChange(type, before, null);
+    await _audited('delete', type, before, null);
+  }
+
+  /// Throws `scim.precondition_failed` unless [ifMatch] (an `If-Match`
+  /// header: `*`, or entity tags such as `W/"3"`) names [resource]'s version.
+  static void _requireMatch(TomScimResource resource, String? ifMatch) {
+    if (ifMatch == null || ifMatch.trim().isEmpty) return;
+    final tags = [
+      for (final tag in ifMatch.split(','))
+        if (tag.trim().isNotEmpty) tag.trim(),
+    ];
+    if (tags.contains('*')) return;
+    String versionOf(String tag) {
+      var t = tag;
+      if (t.startsWith('W/')) t = t.substring(2);
+      if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) {
+        t = t.substring(1, t.length - 1);
+      }
+      return t;
+    }
+
+    if (tags.any((tag) => versionOf(tag) == '${resource.version}')) return;
+    throw TomScimException(
+      'scim.precondition_failed',
+      'The ${resource.type.resourceName} "${resource.id}" is at version '
+          'W/"${resource.version}", not the one If-Match names.',
+      status: 412,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -202,13 +492,15 @@ class TomScimService {
     'filter': {'supported': true, 'maxResults': maxCount},
     'changePassword': {'supported': false},
     'sort': {'supported': false},
-    'etag': {'supported': false},
+    'etag': {'supported': true},
     'authenticationSchemes': [
       {
         'type': 'oauthbearertoken',
         'name': 'Bearer token',
         'description':
-            'A bearer token configured for the identity provider (scim.bearerTokens).',
+            'A secret configured for the identity provider '
+            '(scim.bearerTokens), or an OAuth access token of a service '
+            'account holding the provisioning right.',
         'primary': true,
       },
     ],
@@ -361,14 +653,15 @@ class TomScimService {
     return store.list(type);
   }
 
-  Future<Map<String, Object?>> _write(
+  Future<Map<String, Object?>> _store(
     TomScimResourceType type,
     TomScimResource before,
     Map<String, Object?> document,
     String base,
+    String operation,
   ) async {
     await _requireUniqueName(type, document, exceptId: before.id);
-    final after = await store.replace(type, before.id, document);
+    final after = await _write(() => store.replace(type, before.id, document));
     if (after == null) {
       throw TomScimException(
         'scim.not_found',
@@ -377,6 +670,7 @@ class TomScimService {
       );
     }
     await _afterChange(type, before, after);
+    await _audited(operation, type, before, after);
     return _representation(after, base);
   }
 
@@ -546,7 +840,10 @@ class TomScimService {
   }
 
   Future<void> _removeMemberEverywhere(String userId) async {
-    for (final group in await store.list(TomScimResourceType.group)) {
+    final groups =
+        await _queryStore?.groupsOf(userId) ??
+        await store.list(TomScimResourceType.group);
+    for (final group in groups) {
       if (!_memberIds(group).contains(userId)) continue;
       final document = Map<String, Object?>.of(group.document);
       final key = scimKeyOf(document, 'members')!;
@@ -554,7 +851,9 @@ class TomScimService {
         for (final member in document[key]! as List)
           if (!(member is Map && '${member['value']}' == userId)) member,
       ];
-      await store.replace(TomScimResourceType.group, group.id, document);
+      await _write(
+        () => store.replace(TomScimResourceType.group, group.id, document),
+      );
     }
   }
 
@@ -564,9 +863,10 @@ class TomScimService {
   ) async => _representationWith(
     resource,
     base,
-    resource.type == TomScimResourceType.user
-        ? await store.list(TomScimResourceType.group)
-        : const [],
+    resource.type != TomScimResourceType.user
+        ? const []
+        : await _queryStore?.groupsOf(resource.id) ??
+              await store.list(TomScimResourceType.group),
   );
 
   /// [resource] as the client sees it: schemas, id, the document, the derived

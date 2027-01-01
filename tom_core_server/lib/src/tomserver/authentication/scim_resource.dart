@@ -13,6 +13,7 @@ library;
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../little_things/server_exception.dart';
+import 'scim_filter.dart';
 
 /// The SCIM schema and message identifiers this service uses.
 abstract final class TomScimSchemas {
@@ -91,7 +92,10 @@ enum TomScimResourceType {
 /// | `scim.no_target` | 400 | `noTarget` |
 /// | `scim.mutability` | 400 | `mutability` |
 /// | `scim.unauthorized` | 401 | — |
+/// | `scim.forbidden` | 403 | — |
 /// | `scim.not_enabled` | 404 | — |
+/// | `scim.precondition_failed` | 412 | — |
+/// | `scim.match_ambiguous` | 409 | `uniqueness` |
 ///
 /// `clientThrow` is `true`: the message describes the caller's own request,
 /// and the identity provider shows it to the administrator who configured it.
@@ -312,4 +316,66 @@ class TomMemoryScimStore implements TomScimStore {
 class _TomScimPartition {
   final Map<String, TomScimResource> resources = {};
   int sequence = 0;
+}
+
+/// A query a [TomScimQueryStore] answers itself: the parsed [filter] (or
+/// `null` for every resource), and the page — [startIndex] one-based, at most
+/// [count] resources.
+class TomScimQuery {
+  /// Creates the query.
+  const TomScimQuery({this.filter, this.startIndex = 1, required this.count});
+
+  /// The parsed filter, evaluated against a resource's representation — a
+  /// user's `groups` included — or `null` for every resource.
+  final TomScimFilter? filter;
+
+  /// The one-based index of the first resource of the page.
+  final int startIndex;
+
+  /// The most resources the page holds; 0 asks for the total alone.
+  final int count;
+
+  @override
+  String toString() =>
+      'TomScimQuery(filter: $filter, startIndex: $startIndex, count: $count)';
+}
+
+/// One page a [TomScimQueryStore] answered.
+class TomScimPage {
+  /// The [resources] of the page and the [totalResults] across all pages.
+  const TomScimPage(this.resources, {required this.totalResults});
+
+  /// The page's resources, in the store's order.
+  final List<TomScimResource> resources;
+
+  /// How many resources match the filter.
+  final int totalResults;
+}
+
+/// A [TomScimStore] that answers queries itself — the hooks a domain user
+/// store implements so that a SCIM query never reads every resource.
+///
+/// The service hands it the parsed filter and the page ([query]) instead of
+/// listing every resource and filtering in memory, looks a user's groups up
+/// with [groupsOf] instead of listing every group, and asks [findMatches] for
+/// an existing account a new user may be linked to. A store mapping SCIM onto
+/// domain users, groups and organizations implements it over its own tables
+/// and indexes; the resources it answers are its domain objects rendered as
+/// SCIM documents.
+abstract interface class TomScimQueryStore implements TomScimStore {
+  /// The page of resources of [type] that match [query]'s filter.
+  ///
+  /// The filter is evaluated against a resource's representation, so a user
+  /// filter may name its `groups`. A store may evaluate what it cannot index
+  /// with [TomScimFilter.matches] over the representation, as long as it does
+  /// not read every resource to do so where an index serves.
+  Future<TomScimPage> query(TomScimResourceType type, TomScimQuery query);
+
+  /// The groups [memberId] (a user's or group's id) is a direct member of.
+  Future<List<TomScimResource>> groupsOf(String memberId);
+
+  /// The existing users a new user [document] is the same person as — the same
+  /// `externalId`, or the same primary e-mail — for the service's account
+  /// matching ([TomScimService.matchExisting]); empty when there are none.
+  Future<List<TomScimResource>> findMatches(Map<String, Object?> document);
 }

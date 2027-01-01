@@ -70,10 +70,15 @@ class TomScimIdentityDirectory extends TomExternalIdentityDirectory {
         reason: TomLoginFailure.accountProblem,
       );
     }
-    final groups = [
-      for (final group in await store.list(TomScimResourceType.group))
-        if (_hasMember(group, user.id)) group.name,
-    ];
+    // A query store answers the user's groups from its membership index;
+    // a document store is scanned.
+    final queryStore = store;
+    final groups = queryStore is TomScimQueryStore
+        ? [for (final group in await queryStore.groupsOf(user.id)) group.name]
+        : [
+            for (final group in await store.list(TomScimResourceType.group))
+              if (_hasMember(group, user.id)) group.name,
+          ];
     final roles = roleMapping.rolesFor({roleMapping.groupsClaim: groups});
     final name = user.attribute('name');
     return TomAuthenticationInfo(

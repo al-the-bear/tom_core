@@ -253,6 +253,16 @@ secret to the endpoint instead of refusing it as a token.
   `login.error.scim.inactive`, and the roles come from the account's groups
   through a `TomExternalRoleMapping` — so the login still ends in the one
   `_completeLogin`.
+- **A domain store, and who wrote.** A `TomScimQueryStore` maps SCIM onto
+  the application's own users, groups and organizations: queries are pushed
+  down to it (the parsed filter and the page), a user's groups come from
+  `groupsOf`, and `findMatches` links a created user to an existing account
+  (`matchExisting`); `userDeletion: freeze` freezes instead of deleting. A
+  client is admitted by a static secret or, through
+  `TomScimServiceAccountAuthenticator` (`scim_auth.dart`), a service account's
+  OAuth token; the `TomScimActor` is in the zone, a stale `If-Match` is `412`,
+  and every change reaches the `TomScimService.audit` hook, attributed to the
+  actor.
 - **LDAP and Active Directory are not provided.** An on-premises directory
   reaches this server through an identity provider that speaks SCIM, OpenID
   Connect or SAML.
@@ -423,12 +433,14 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomTenantIssuers` · `TomTenantJwksService` · `TomSessionSigningKeys` | Token issuers per tenant over the tenant keys: each tenant's tokens under its own issuer, audience and key, verified by their issuer against that tenant's keys only, published at `GET /t/<segment>/.well-known/jwks.json`, a rotation seen without a restart; and keys made for one session alone, published nowhere. In `tenant_issuers.dart` and `jwks_endpoint.dart`. |
 | `TomSamlTenantKeys` · `TomSelfSignedCertificate` · `TomXmlEncryption` | A tenant's SAML identity-provider signing key and service-provider key in its tenant key store, published as self-signed certificates and rolled over with an overlap in which the metadata lists both; XML Encryption of assertions, decrypted with the service-provider key. In `saml_tenant_keys.dart`, `self_signed_certificate.dart` and `xml_encryption.dart`. |
 | `TomJwe` · `TomApplicationEncryptionKeys` | JSON Web Encryption (`RSA-OAEP-256`, `A256GCM`), and the applications' registered public keys, to which their authorization tokens are encrypted when minted; in memory or in a system table. In `jwe.dart` and `application_encryption_keys.dart`. |
-| `TomScimService` | The SCIM 2.0 service provider over a store, independent of HTTP: users and groups created, read, queried, replaced, patched and deleted, and `revoke` called for every user a change takes access from. In `scim_service.dart`. |
+| `TomScimService` · `TomScimUserDeletion` · `TomScimContext` · `TomScimAuditEvent` | The SCIM 2.0 service provider over a store, independent of HTTP: users and groups created, read, queried, replaced, patched and deleted, `revoke` called for every user a change takes access from, a stale `If-Match` refused, a DELETE freezing under `TomScimUserDeletion.freeze`, account matching (`matchExisting`), every write in a `TomScimContext` (actor, origin) and every change handed to the `audit` hook (`recordInAuditTrail` by default). In `scim_service.dart`. |
 | `TomScimStore` · `TomMemoryScimStore` · `TomSqlScimStore` · `TomScimResourceRow` | Where provisioned resources are kept: per process, or rows of `tom_scim_resource` every node shares — per tenant in both, the SQL store's table a tenant table, placed per call and filtered by its `tenant` column. In `scim_resource.dart` and `sql_scim_store.dart`. |
 | `TomScimResource` · `TomScimResourceType` · `TomScimSchemas` · `TomScimException` | One provisioned user or group, the two resource types, the SCIM URNs, and the exception carrying a status and `scimType`. In `scim_resource.dart`. |
+| `TomScimQueryStore` · `TomScimQuery` · `TomScimPage` | The hooks of a domain user store: a query answered by the store (the parsed filter and the page), a member's groups, and the existing accounts a new user matches. In `scim_resource.dart`. |
 | `scimResourceTable` · `scimResourceTableDdl` · `defaultScimResourceTable` | The single declaration of `tom_scim_resource`. In `scim_sql.dart`. |
 | `TomScimFilter` · `TomScimPath` · `TomScimAnd` · `TomScimOr` · `TomScimNot` · `TomScimValuePath` · `TomScimComparison` · `scimValues` · `scimLookup` · `scimKeyOf` | The SCIM filter and PATCH-path language, and the case-insensitive JSON reads it is written over. In `scim_filter.dart`. |
-| `TomScimProvisioning` · `TomScimApi` · `TomScimServer` | The installed service and its bearer secrets (SHA-256 digests, compared in constant time), and the seventeen endpoints under `/scim/v2` in `application/scim+json`. In `scim_endpoints.dart`. |
+| `TomScimProvisioning` · `TomScimApi` · `TomScimServer` | The installed service and the authenticators that admit a client, and the seventeen endpoints under `/scim/v2` in `application/scim+json`, with `ETag` headers and `If-Match`. In `scim_endpoints.dart`. |
+| `TomScimAuthenticator` · `TomScimSecretAuthenticator` · `TomScimServiceAccountAuthenticator` · `TomScimActor` · `tomScimBearerOf` | Who may call: a static secret (SHA-256 digests, compared in constant time) or a service account's OAuth access token holding the provisioning right, and the actor a request runs as. In `scim_auth.dart`. |
 | `TomScimIdentityDirectory` | Single sign-on over the provisioned users, with roles from their groups. In `scim_directory.dart`. |
 | `TomApiKeys` · `TomApiKeyException` | Issues, rotates, revokes and checks API keys; `install` makes it the one the request pipeline reads `X-API-Key` with. In `api_keys.dart`. |
 | `TomServiceAccount` · `TomApiKey` · `TomIssuedApiKey` · `TomApiKeyIdentity` | The account, a key's stored record (the hash of its secret, never the secret), a key as issued — the one time its value is visible — and the key a request authenticated with, in the request zone. In `api_keys.dart`. |

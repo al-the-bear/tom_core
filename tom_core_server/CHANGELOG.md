@@ -1,3 +1,34 @@
+## 1.53.0
+
+### Added — SCIM hooks for a domain user store
+
+- **Query pushdown**: `TomScimQueryStore` (`query` with a `TomScimQuery` — the
+  parsed filter and the page — answered as a `TomScimPage`; `groupsOf`;
+  `findMatches`). Over such a store `TomScimService.list` hands the query to
+  the store, a user's `groups` come from `groupsOf` (no listing of every
+  group), a deleted user leaves its groups through `groupsOf`, and
+  `TomScimIdentityDirectory` reads a login's groups the same way.
+- **Domain mapping settings** on `TomScimService`: `userDeletion`
+  (`TomScimUserDeletion.freeze`: a DELETE sets `active: false`), `matchExisting`
+  (a created user matching one existing account by `externalId` or primary
+  e-mail is linked to it; two or more candidates answer 409 `uniqueness`,
+  `scim.match_ambiguous`) and `origin` (`scim`), read by a store from
+  `TomScimContext.current` with the actor.
+- **Authenticators** (`scim_auth.dart`): `TomScimAuthenticator`,
+  `TomScimSecretAuthenticator` (the static secrets) and
+  `TomScimServiceAccountAuthenticator` — a service account's OAuth access
+  token holding the provisioning right (`withRole`, configuration key
+  `scim.serviceAccountRole`); 403 `scim.forbidden` without the right.
+  `TomScimProvisioning(authenticators:)` and `authenticate`; the admitted
+  `TomScimActor` is in the zone, a service account's principal as the zone's
+  `TomPrincipal`.
+- **`If-Match`**: resources are answered with an `ETag`; a PUT, PATCH or DELETE
+  with a stale `If-Match` answers 412 `scim.precondition_failed`.
+  `ServiceProviderConfig` announces `etag.supported: true`.
+- **Audit hook**: every change reaches `TomScimService.audit` as a
+  `TomScimAuditEvent` with its actor; the default, `recordInAuditTrail`, writes
+  it to `TomAuditTrail` attributed to the service account or the secret.
+
 ## 1.52.0
 
 ### Added

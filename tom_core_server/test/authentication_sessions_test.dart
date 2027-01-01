@@ -377,7 +377,7 @@ void main() {
       'signing in again, drops the session on a reuse, and logs out on the '
       'server', () async {
     final client = TomSessionClient(_ServerTransport(server));
-    client.store(await signIn());
+    await client.store(await signIn());
     final first = TomBearerAuthentication.refreshToken!;
     expect(await client.renew(), TomSessionRenewal.renewed);
     expect(TomBearerAuthentication.refreshToken, isNot(first));
@@ -396,7 +396,7 @@ void main() {
     expect(TomBearerAuthentication.refreshToken, isNull);
 
     // A reused token: the server ends the session, the client drops it.
-    client.store(await signIn());
+    await client.store(await signIn());
     final spent = TomBearerAuthentication.refreshToken!;
     await client.renew();
     TomBearerAuthentication.setRefreshToken(spent);

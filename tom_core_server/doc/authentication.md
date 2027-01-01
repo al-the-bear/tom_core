@@ -90,9 +90,13 @@ access rules as a user.
   - [SAML failure keys](#saml-failure-keys)
 - [User provisioning with SCIM 2.0](#user-provisioning-with-scim-20)
   - [Enabling SCIM](#enabling-scim)
+  - [SCIM clients as service accounts](#scim-clients-as-service-accounts)
   - [Configuring Entra ID and Okta](#configuring-entra-id-and-okta)
   - [The SCIM endpoints](#the-scim-endpoints)
   - [What is supported](#what-is-supported)
+  - [Versions and If-Match](#versions-and-if-match)
+  - [A domain user store](#a-domain-user-store)
+  - [Auditing SCIM changes](#auditing-scim-changes)
   - [PATCH forms accepted](#patch-forms-accepted)
   - [Deprovisioning revokes access](#deprovisioning-revokes-access)
   - [Single sign-on over provisioned accounts](#single-sign-on-over-provisioned-accounts)
@@ -420,6 +424,8 @@ access rules as a user.
 | `TomScimException` | class | A SCIM request that cannot be served, with the HTTP status and SCIM `scimType` it is answered with |
 | `TomScimResource` | class | One stored user or group: its id, the client-managed JSON document, its lifecycle instants and change counter |
 | `TomScimStore` | abstract interface class | Where provisioned resources are kept: create, read, find by name, list, replace, delete |
+| `TomScimQueryStore` | abstract interface class | A store that answers queries itself — the hooks of a domain user store: `query` (the parsed filter and the page), `groupsOf`, `findMatches` |
+| `TomScimQuery` · `TomScimPage` | class / class | The filter and page handed to a `TomScimQueryStore`, and the page it answers with its total |
 | `TomMemoryScimStore` | class | A store in one process's memory — a single node, a test, or a deployment that mirrors resources into its own table |
 | `TomSqlScimStore` | class | A store over the `tom_scim_resource` table, shared by every node |
 | `TomScimResourceRow` | class | One `tom_scim_resource` row, as the store reads it back; reflected (`@tomReflector`) |
@@ -433,8 +439,15 @@ access rules as a user.
 | `scimValues` | function | The values at an attribute path in a JSON document, multi-valued attributes flattened |
 | `scimLookup` | function | A JSON value by attribute name, matched case-insensitively |
 | `scimKeyOf` | function | The key of a JSON object that equals an attribute name case-insensitively |
-| `TomScimService` | class | The SCIM service provider over a `TomScimStore`, independent of HTTP — and the revocations a deprovisioning change makes |
-| `TomScimProvisioning` | class | The installed SCIM service and the bearer secrets that may call it, read from `scim` |
+| `TomScimService` | class | The SCIM service provider over a `TomScimStore`, independent of HTTP — and the revocations a deprovisioning change makes, the `If-Match` check, account matching and the audit hook |
+| `TomScimUserDeletion` | enum | What a DELETE of a user does: `delete`, or `freeze` (`active: false`) |
+| `TomScimContext` | class | The context a store write runs in: the actor and the origin |
+| `TomScimAuditEvent` | class | One change, for the `TomScimService.audit` hook, with its actor |
+| `TomScimProvisioning` | class | The installed SCIM service and the authenticators that may call it, read from `scim` |
+| `TomScimAuthenticator` | abstract interface class | Admits a SCIM client by its `Authorization` header |
+| `TomScimSecretAuthenticator` · `TomScimServiceAccountAuthenticator` | class / class | A static secret of the deployment or the tenant; a service account's OAuth access token holding the provisioning right |
+| `TomScimActor` | class | The caller a SCIM request runs as, in the zone (`TomScimActor.current`) |
+| `tomScimBearerOf` | function | The bearer token of an `Authorization` header, or `null` |
 | `TomScimApi` | abstract class | The SCIM 2.0 endpoints under `/scim/v2`; reflected (`@tomReflector`) |
 | `TomScimServer` | class | The default SCIM endpoint component, answering in `application/scim+json`; reflected (`@tomReflector`) |
 | `TomScimIdentityDirectory` | class | The `TomExternalIdentityDirectory` over the provisioned users: single sign-on resolves the provisioned account, with roles from its groups |
@@ -3966,9 +3979,9 @@ three layers:
 
 | Layer | Types | What it does |
 | --- | --- | --- |
-| Resources and store | `TomScimResource`, `TomScimStore`, `TomMemoryScimStore`, `TomSqlScimStore` | Users and groups kept as the JSON document the identity provider sent, minus what the service owns (`id`, `meta`, a user's `groups`) |
-| Service | `TomScimService`, `TomScimFilter`, `TomScimPath` | Create, read, query, replace, patch and delete, independent of HTTP — and the access consequences of every change |
-| HTTP | `TomScimProvisioning`, `TomScimApi`, `TomScimServer` | The endpoints under `/scim/v2/`, the bearer secret that admits the identity provider, and the `application/scim+json` wire format |
+| Resources and store | `TomScimResource`, `TomScimStore`, `TomMemoryScimStore`, `TomSqlScimStore`; `TomScimQueryStore`, `TomScimQuery`, `TomScimPage` | Users and groups kept as the JSON document the identity provider sent, minus what the service owns (`id`, `meta`, a user's `groups`) — or, through a `TomScimQueryStore`, mapped onto the application's own users, groups and organizations |
+| Service | `TomScimService`, `TomScimFilter`, `TomScimPath`, `TomScimContext`, `TomScimAuditEvent`, `TomScimUserDeletion` | Create, read, query, replace, patch and delete, independent of HTTP — and the access consequences, the version check and the audit of every change |
+| HTTP | `TomScimProvisioning`, `TomScimApi`, `TomScimServer`; `TomScimAuthenticator`, `TomScimSecretAuthenticator`, `TomScimServiceAccountAuthenticator`, `TomScimActor` | The endpoints under `/scim/v2/`, the credentials that admit the identity provider (a static secret, or a service account's OAuth token), and the `application/scim+json` wire format |
 
 `TomScimIdentityDirectory` joins provisioning to single sign-on: a login
 resolves to the provisioned account, with roles taken from its groups.
@@ -4002,6 +4015,7 @@ scim:
 | --- | --- |
 | `scim.bearerTokens` | The secrets an identity provider may present on a request outside every tenant — a list, or a single string. At least one secret, here or for a tenant, is required: `fromConfiguration` throws `scim.not_enabled` when none is configured, because an endpoint that admits nobody is a configuration mistake worth stopping the start for. |
 | `scim.tenants.<id>.bearerTokens` | The secrets of one tenant's identity provider. A request that resolves to the tenant is admitted only by these — not by another tenant's and not by the deployment's — so no single secret writes into every tenant. |
+| `scim.serviceAccountRole` | A role: a service account holding it is admitted by the OAuth access token it obtained with the client-credentials grant — see [SCIM clients as service accounts](#scim-clients-as-service-accounts). With this key set, no secret is required. |
 | `scim.baseUrl` | The address resources are published under (`meta.location`, `$ref`, the `Location` header). By default, the address the request arrived at — set it when a proxy rewrites the host or path. |
 
 The secrets are held only as SHA-256 digests and a presented secret is
@@ -4016,6 +4030,29 @@ its rows, and `TomMemoryScimStore` keeps a partition per tenant. Two tenants'
 identity providers each see only their own users and groups, and the same
 `userName` in two tenants is two users. See
 [tenancy.md](tenancy.md#identity-federation-per-tenant).
+
+### SCIM clients as service accounts
+
+Instead of a static secret, a SCIM client can authenticate as a service
+account of the tenant: it obtains an access token from this server with the
+client-credentials grant and sends it as the bearer. A
+`TomScimServiceAccountAuthenticator` — installed by `scim.serviceAccountRole`,
+or passed in `TomScimProvisioning(authenticators: ...)` — verifies the token as
+every token of this server is verified (signature, the tenant's issuer and
+audience, lifetime), turns it into the service account's principal, refuses a
+principal of another tenant, and admits it when it may provision
+(`TomScimServiceAccountAuthenticator.withRole`, or any `mayProvision`
+predicate). A service account without the right is answered `403`
+(`scim.forbidden`); the static secrets keep working beside it.
+
+The admitted caller is a `TomScimActor` — the service account (`kind:
+serviceAccount`, its principal) or the secret (`kind: secret`, named `scim` or
+`scim:<tenant>`) — and stays in the zone for the rest of the request
+(`TomScimActor.current`). A service account's principal is also the zone's
+`TomPrincipal`, so rights checks and the audit trail see the service account
+rather than an anonymous caller. An application with another credential —
+an mTLS client, an API key — implements `TomScimAuthenticator` and passes it
+in `authenticators`; the authenticators are tried after the secrets.
 
 Installing also claims `/scim/v2/` in `TomEndpointCredentials` (see
 [server](server.md#endpoint-owned-credentials)). The identity provider's
@@ -4110,10 +4147,67 @@ the attributes SCIM defines as case-exact — `id`, `externalId` and the `value`
 of a member or group reference.
 
 **Not supported, and said so in `ServiceProviderConfig`:** bulk operations,
-sorting, ETags (`meta.version` is published, `If-Match` is not honoured),
-`/Me`, `POST …/.search`, and changing passwords. The identity providers that
-are the target do not use them; a client that does reads the configuration and
-does not ask.
+sorting, `/Me`, `POST …/.search`, and changing passwords. The identity
+providers that are the target do not use them; a client that does reads the
+configuration and does not ask.
+
+### Versions and If-Match
+
+Every resource is answered with an `ETag` header — its `meta.version`,
+`W/"<n>"` — and `ServiceProviderConfig` announces `etag.supported: true`. A
+`PUT`, `PATCH` or `DELETE` that sends `If-Match` is applied only while the
+resource still has a version it names (`W/"3"`, `"3"`, a list of them, or `*`
+for any); otherwise it is answered `412 Precondition Failed`
+(`scim.precondition_failed`) and nothing changes. A request without
+`If-Match` is applied unconditionally — Entra ID and Okta send none.
+
+### A domain user store
+
+A deployment whose accounts live in its own tables — users, groups,
+organizations with columns and indexes — implements `TomScimQueryStore`
+rather than keeping SCIM's documents. It renders its domain objects as SCIM
+resources, and three more methods keep a query from reading every resource:
+
+| Method | The service calls it for |
+| --- | --- |
+| `query(type, TomScimQuery)` | every `GET /Users` and `GET /Groups`: the parsed filter and the page (`startIndex`, `count`) are handed over, and the store answers a `TomScimPage` — the page's resources and `totalResults` — from its indexes |
+| `groupsOf(memberId)` | a user's `groups` in every representation, and taking a deleted user out of its groups — instead of listing every group |
+| `findMatches(document)` | account matching: the existing users that are the same person (same `externalId`, same primary e-mail) |
+
+The filter is evaluated against a resource's representation, `groups`
+included; a store answers what its indexes serve and may evaluate the rest
+with `TomScimFilter.matches`. The service's settings decide what a change does
+to a domain account:
+
+| Setting | Effect |
+| --- | --- |
+| `userDeletion: TomScimUserDeletion.freeze` | A `DELETE` of a user sets `active: false` — the store freezes the account — instead of deleting it; the user's sessions are revoked all the same. |
+| `matchExisting: true` | A created user that matches one existing account is linked to it: the account is replaced and keeps its id (answered `201`, audited as `link`). Two or more candidates refuse the request `409 uniqueness` (`scim.match_ambiguous`) and nothing is created, until an administrator resolves the match. |
+| `origin` | Recorded by the store on what SCIM creates — `scim` by default; the store reads it from `TomScimContext.current`, with the actor. |
+
+Uniqueness is the store's scope: `findByName` answers within it — a tenant, an
+organization — and a store may refuse a write itself with a
+`TomScimException` (`scim.uniqueness`), an e-mail unique in the tenant, say.
+Attributes the domain has no column for (the enterprise extension's
+`manager`, `title`, a custom extension) are the store's extension attributes;
+the enterprise `department` can map onto an existing organization. Rendering
+them back as sent is what the identity provider's reconciliation reads.
+
+`tom_core_server`'s own suite runs the whole interoperability suite — the
+requests Entra ID and Okta send — over such a store of typed users, groups and
+organizations (`test/fixtures/scim_domain_store.dart`), and shows that a
+filtered query over 100,000 users reads only the resources it answers.
+
+### Auditing SCIM changes
+
+Every change is handed to `TomScimService.audit` as a `TomScimAuditEvent`:
+the operation (`create`, `link`, `replace`, `patch`, `delete`, `freeze`), the
+resource type, id and name, the document before and after, and the
+`TomScimActor`. The default, `TomScimService.recordInAuditTrail`, writes it to
+the framework's audit trail when one is installed: target `scim.User` or
+`scim.Group`, the resource id as `targetKey`, attributed to the service
+account's principal or to the secret's name. A deployment passes its own hook
+to write elsewhere.
 
 ### PATCH forms accepted
 
@@ -4299,8 +4393,11 @@ body (RFC 7644, section 3.12): `schemas`, `status`, `scimType` and `detail`.
 | `scim.invalid_syntax` | 400 | `invalidSyntax` | The body is not a JSON object, or a PATCH has no `Operations` list or an unknown operation. |
 | `scim.no_target` | 400 | `noTarget` | A `remove` without a path, or a value filter that matches nothing. |
 | `scim.mutability` | 400 | `mutability` | A PATCH of `id`, `meta`, `schemas` or a user's `groups`. |
-| `scim.unauthorized` | 401 | — | The request carries no configured bearer secret. |
-| `scim.not_enabled` | 404 | — | No `TomScimProvisioning` is installed; or, at start-up, no `scim.bearerTokens` is configured. |
+| `scim.unauthorized` | 401 | — | The request carries neither a configured bearer secret nor a token an authenticator admits. |
+| `scim.forbidden` | 403 | — | A service account of this server that may not provision (`TomScimServiceAccountAuthenticator`). |
+| `scim.precondition_failed` | 412 | — | `If-Match` names a version the resource no longer has. |
+| `scim.match_ambiguous` | 409 | `uniqueness` | Account matching found two or more existing accounts for the created user. |
+| `scim.not_enabled` | 404 | — | No `TomScimProvisioning` is installed; or, at start-up, nobody is admitted — no secret and no authenticator. |
 | `scim.store.unknown_datasource` | — | — | `TomSqlScimStore.named` names a data source that is not registered; raised at start-up as a `TomServerException`. |
 
 The one key raised to a login rather than to the identity provider:
@@ -5926,7 +6023,7 @@ and `TomSessionCookieException` both refusals. See
   `TomExternalIdentity.roles` in its directory.
   <!-- unpinned: decision — the framework owns no user store to write them to -->
 - **SCIM is the subset identity providers use.** Bulk operations, sorting,
-  ETags, `/Me`, `.search` and changing passwords are not implemented, and
+  `/Me`, `.search` and changing passwords are not implemented, and
   `ServiceProviderConfig` says so. See [What is supported](#what-is-supported).
   <!-- pinned: test/scim_test.dart › the service provider configuration states what is supported -->
 - **An API key's lookup is cached per node for up to a minute.** `revoke` and
@@ -5943,38 +6040,38 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | `client_credentials.dart`, `server_self_login.dart`, `tenant_key_encryption.dart`, `two_factor.dart`, `two_factor_recovery_codes.dart` | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, and the `Timer` a tenant key-encryption key's background renewal runs on |
+| `dart:async` | dart | 7 of 70 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 47 of 69 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 48 of 70 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
 | `dart:io` | dart | `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
-| `dart:math` | dart | 12 of 69 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
-| `dart:typed_data` | dart | 16 of 69 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 17 of 69 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart:math` | dart | 12 of 70 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
+| `dart:typed_data` | dart | 16 of 70 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 17 of 70 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
 | `dart_jsonwebtoken` | package | `jwe.dart`, `jwt_keys.dart`, `jwt_signing.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `tenant_keys.dart` | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 13 of 69 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 8 of 69 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `pointycastle` | package | 13 of 70 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 8 of 70 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
-| `tom_core_kernel` | package | 59 of 69 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 61 of 70 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
-| [audit](audit.md) | module | `authentication_server.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`) |
+| [audit](audit.md) | module | `authentication_server.dart`, `scim_service.dart` | `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change |
 | [authorization](authorization.md) | module | `authentication_server.dart` | `TomAuthorizationCache.isRevoked`, which a session's renewal asks of the token it presents |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart`, `sessions.dart` | `TomCacheInvalidator.endSession` and `revokeTenant`, which carry the end of a session or of a tenant's sessions to every node; `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 69 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 20 of 69 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [configuration](configuration.md) | module | 7 of 70 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 20 of 70 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
 | [endpoints](endpoints.md) | module | `jwks_endpoint.dart`, `oauth_endpoints.dart`, `saml_endpoints.dart`, `scim_endpoints.dart`, `server_identity_endpoints.dart`, `session_cookie.dart` | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits |
-| [little_things](little_things.md) | module | 29 of 69 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
+| [little_things](little_things.md) | module | 29 of 70 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 14 of 69 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 14 of 70 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart` | `TomUserPreferences` |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | 7 of 69 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | 7 of 70 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

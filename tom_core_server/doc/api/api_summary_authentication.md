@@ -296,6 +296,7 @@ they are held to.
 ## Overview
 
 Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
+`lib/src/tomserver/authentication/scim_auth.dart`,
 `lib/src/tomserver/authentication/server_identity.dart`,
 `lib/src/tomserver/authentication/server_identity_endpoints.dart`,
 `lib/src/tomserver/authentication/request_authenticators.dart`,
@@ -6960,15 +6961,27 @@ A change that takes access away calls `revoke` for each affected username:
 | a group is renamed or deleted | every member |
 
 Not supported, and said so in `serviceProviderConfig`: bulk operations,
-sorting, ETags, `/Me`, `.search`, and changing passwords.
+sorting, `/Me`, `.search`, and changing passwords. A PUT, PATCH or DELETE with
+a stale `If-Match` is refused `scim.precondition_failed` (412). Over a
+`TomScimQueryStore` a query is pushed down to the store, a user's groups come
+from `groupsOf`, and account matching from `findMatches`. Every write runs in
+a `TomScimContext` and every change reaches `audit`.
 
 #### Constructors
 
 ```dart
-TomScimService(TomScimStore store, {Future<void> Function(String username)? revoke})
+TomScimService(
+  TomScimStore store, {
+  Future<void> Function(String username)? revoke,
+  TomScimUserDeletion userDeletion = TomScimUserDeletion.delete,
+  bool matchExisting = false,
+  String origin = 'scim',
+  Future<void> Function(TomScimAuditEvent event)? audit,
+})
 ```
 
-`revoke` defaults to `TomCacheInvalidator.revokePrincipal`.
+`revoke` defaults to `TomCacheInvalidator.revokePrincipal`, `audit` to
+`recordInAuditTrail`.
 
 #### Static Properties
 
@@ -6976,11 +6989,16 @@ TomScimService(TomScimStore store, {Future<void> Function(String username)? revo
 | --- | --- | --- |
 | `defaultCount` | `int` | `100` — the page size when a query names none. |
 | `maxCount` | `int` | `200` — the largest page served; published as `filter.maxResults`. |
+| `recordInAuditTrail` | `Future<void> Function(TomScimAuditEvent)` | The default `audit`: writes the event to `TomAuditTrail` when one is installed (target `scim.User` / `scim.Group`, the id as `targetKey`), attributed to the event's actor. |
 
 #### Properties
 
 | Property | Type | Description |
 | --- | --- | --- |
+| `userDeletion` | `TomScimUserDeletion` | What a DELETE of a user does: delete, or freeze (`active: false`). |
+| `matchExisting` | `bool` | Whether a created user is linked to the one existing account it matches (same `externalId` or primary e-mail); two or more candidates refuse it `scim.match_ambiguous`. Over a query store only. |
+| `origin` | `String` | The origin the store records on what SCIM creates, read from `TomScimContext.current`. |
+| `audit` | `Future<void> Function(TomScimAuditEvent event)` | Receives every change after it is made. |
 | `store` | `TomScimStore` | Where the resources are kept. |
 | `revoke` | `Future<void> Function(String username)` | What a deprovisioning change calls for each affected username. |
 
@@ -6993,10 +7011,10 @@ published under (`meta.location`, `$ref`).
 | --- | --- | --- |
 | `create` | `Future<Map<String, Object?>> create(TomScimResourceType type, Object? body, String base)` | Creates a resource of `type` from the request `body`; answers its representation. `scim.uniqueness` for a name in use, `scim.invalid_value` / `scim.invalid_syntax` for a body that is not a resource. |
 | `get` | `Future<Map<String, Object?>> get(TomScimResourceType type, String id, String base, {String? attributes, String? excludedAttributes})` | The resource `id` of `type`; throws `scim.not_found`. |
-| `list` | `Future<Map<String, Object?>> list(TomScimResourceType type, String base, {String? filter, int? startIndex, int? count, String? attributes, String? excludedAttributes})` | A page of the resources of `type` matching `filter`, as a list response. `userName eq "…"` (or `displayName eq "…"`) is one lookup in the store. |
-| `replace` | `Future<Map<String, Object?>> replace(TomScimResourceType type, String id, Object? body, String base)` | Replaces the resource `id` of `type` with the request `body` (PUT). |
-| `patch` | `Future<Map<String, Object?>> patch(TomScimResourceType type, String id, Object? body, String base)` | Applies the PATCH request `body` — operation names in any case, paths with value filters and sub-attributes, extension attributes, and the member forms Entra ID and Okta send. Applied to a copy and validated whole. |
-| `delete` | `Future<void> delete(TomScimResourceType type, String id)` | Deletes the resource `id` of `type`, and a deleted user from every group; throws `scim.not_found`. |
+| `list` | `Future<Map<String, Object?>> list(TomScimResourceType type, String base, {String? filter, int? startIndex, int? count, String? attributes, String? excludedAttributes})` | A page of the resources of `type` matching `filter`, as a list response. Over a `TomScimQueryStore` the parsed filter and the page go to `query`; otherwise `userName eq "…"` (or `displayName eq "…"`) is one lookup in the store and other filters are evaluated in memory. |
+| `replace` | `Future<Map<String, Object?>> replace(TomScimResourceType type, String id, Object? body, String base, {String? ifMatch})` | Replaces the resource `id` of `type` with the request `body` (PUT); a stale `ifMatch` is `scim.precondition_failed`. |
+| `patch` | `Future<Map<String, Object?>> patch(TomScimResourceType type, String id, Object? body, String base, {String? ifMatch})` | Applies the PATCH request `body` — operation names in any case, paths with value filters and sub-attributes, extension attributes, and the member forms Entra ID and Okta send. Applied to a copy and validated whole. |
+| `delete` | `Future<void> delete(TomScimResourceType type, String id, {String? ifMatch})` | Deletes the resource `id` of `type`, and a deleted user from every group — or freezes a user under `TomScimUserDeletion.freeze`; throws `scim.not_found`, `scim.precondition_failed`. |
 | `serviceProviderConfig` | `Map<String, Object?> serviceProviderConfig(String base)` | The service provider configuration (RFC 7643, section 5). |
 | `resourceTypes` | `List<Map<String, Object?>> resourceTypes(String base)` | The resource type descriptions (RFC 7643, section 6). |
 | `resourceType` | `Map<String, Object?> resourceType(TomScimResourceType type, String base)` | The description of `type`; `User` names the enterprise extension. |
@@ -7017,6 +7035,7 @@ TomScimProvisioning({
   required TomScimService service,
   List<String> bearerTokens = const [],
   Map<String, List<String>> tenantBearerTokens = const {},
+  List<TomScimAuthenticator> authenticators = const [],
   String? baseUrl,
 })
 
@@ -7027,12 +7046,14 @@ factory TomScimProvisioning.fromConfiguration(
 ```
 
 The constructor holds `bearerTokens` and each tenant's `tenantBearerTokens` as
-SHA-256 digests and throws `scim.not_enabled` when there is no non-empty secret
-at all. Inside a tenant only that tenant's secrets admit a request; outside
+SHA-256 digests (a `TomScimSecretAuthenticator`), tries `authenticators`
+after them, and throws `scim.not_enabled` when nobody is admitted — no secret
+and no authenticator. Inside a tenant only that tenant's secrets admit a request; outside
 every tenant only `bearerTokens` do. `fromConfiguration` reads
 `scim.bearerTokens` (a list, or one string), each tenant's
-`scim.tenants.<id>.bearerTokens` and `scim.baseUrl` from `config`, or from the
-server configuration when none is given.
+`scim.tenants.<id>.bearerTokens`, `scim.serviceAccountRole` (a
+`TomScimServiceAccountAuthenticator.withRole`) and `scim.baseUrl` from
+`config`, or from the server configuration when none is given.
 
 #### Static Members
 
@@ -7050,6 +7071,7 @@ server configuration when none is given.
 | --- | --- | --- |
 | `service` | `TomScimService` | The SCIM service. |
 | `baseUrl` | `String?` | The published base address, or `null` for the address the request arrived at. |
+| `authenticators` *(getter)* | `List<TomScimAuthenticator>` | Every authenticator, the secrets first. |
 | `tenants` *(getter)* | `Set<String>` | The tenants that have secrets of their own. |
 
 #### Methods
@@ -7058,6 +7080,119 @@ server configuration when none is given.
 | --- | --- | --- |
 | `requireAuthorized` | `void requireAuthorized(String? header)` | Throws `scim.unauthorized` (401) unless `authorizes(header)`; what `TomScimServer` calls on every request. |
 | `authorizes` | `bool authorizes(String? header)` | Whether the `Authorization` header `header` is `Bearer <secret>` with a secret of the tenant in context — outside every tenant, of the deployment — compared against every digest in constant time. |
+| `authenticate` | `Future<TomScimActor> authenticate(String? header)` | The actor the first admitting authenticator answers — what `TomScimServer` calls on every request; `scim.unauthorized` (401) when none admits, `scim.forbidden` (403) for a service account without the right. |
+
+### TomScimUserDeletion
+
+**Kind:** `enum` — what a DELETE of a user does: `delete` (the default), or
+`freeze` (`active` becomes `false`, the account stays). In
+`authentication/scim_service.dart`.
+
+### TomScimContext
+
+The context every write of the SCIM service runs in, for the store. In
+`authentication/scim_service.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `actor` | `final TomScimActor? actor` | The admitted caller, or `null` when the service is called directly. |
+| `origin` | `final String origin` | The origin a store records on what SCIM creates. |
+| `current` | `static TomScimContext? get current` | The context of the write in progress. |
+
+### TomScimAuditEvent
+
+One change, for `TomScimService.audit`. In `authentication/scim_service.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `operation` | `final String operation` | `create`, `link`, `replace`, `patch`, `delete` or `freeze`. |
+| `type` | `final TomScimResourceType type` | The resource type. |
+| `id` | `final String id` | The resource's id. |
+| `name` | `final String name` | Its `userName` or `displayName`. |
+| `actor` | `final TomScimActor? actor` | Who did it. |
+| `before` | `final Map<String, Object?>? before` | The document before; `null` for a creation. |
+| `after` | `final Map<String, Object?>? after` | The document after; `null` for a deletion. |
+
+### TomScimQueryStore
+
+**Kind:** `abstract interface class implements TomScimStore` — a store that
+answers queries itself, the hooks of a domain user store. In
+`authentication/scim_resource.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `query` | `Future<TomScimPage> query(TomScimResourceType type, TomScimQuery query)` | The page of resources matching the parsed filter, evaluated against a resource's representation (`groups` included). |
+| `groupsOf` | `Future<List<TomScimResource>> groupsOf(String memberId)` | The groups a user or group is a direct member of. |
+| `findMatches` | `Future<List<TomScimResource>> findMatches(Map<String, Object?> document)` | The existing users a new user is the same person as — the same `externalId` or primary e-mail. |
+
+### TomScimQuery
+
+What a `TomScimQueryStore` is asked. In `authentication/scim_resource.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `filter` | `final TomScimFilter? filter` | The parsed filter, or `null` for every resource. |
+| `startIndex` | `final int startIndex` | The one-based index of the page's first resource. |
+| `count` | `final int count` | The most resources the page holds; 0 asks for the total alone. |
+
+### TomScimPage
+
+What a `TomScimQueryStore` answers. In `authentication/scim_resource.dart`.
+
+| Member | Declaration | Description |
+| --- | --- | --- |
+| `resources` | `final List<TomScimResource> resources` | The page's resources. |
+| `totalResults` | `final int totalResults` | How many resources match the filter. |
+
+### TomScimAuthenticator
+
+**Kind:** `abstract interface class` — admits a SCIM client by its
+`Authorization` header. In `authentication/scim_auth.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `authenticate` | `Future<TomScimActor?> authenticate(String? authorizationHeader)` | The actor the header admits in the tenant in context, or `null`; `scim.forbidden` for a caller recognised but refused. |
+
+### TomScimSecretAuthenticator
+
+Admits a static secret of the deployment (`bearerTokens`) outside every tenant,
+or of a tenant (`tenantBearerTokens`) inside it; held as SHA-256 digests,
+compared in constant time. The actor is `scim` or `scim:<tenant>`, kind
+`secret`. In `authentication/scim_auth.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `admits` | `bool admits(String? header)` | Whether the header carries a secret of the tenant in context. |
+| `authenticate` | `Future<TomScimActor?> authenticate(String? authorizationHeader)` | The secret's actor, or `null`. |
+| `isEmpty` | `bool get isEmpty` | Whether no secret is configured. |
+| `tenants` | `Set<String> get tenants` | The tenants with secrets of their own. |
+
+### TomScimServiceAccountAuthenticator
+
+Admits an OAuth access token this server issued to a service account: verified
+with `verifyBearerToken`, turned into its principal, refused for another
+tenant, admitted when `mayProvision` answers `true` (else `scim.forbidden`).
+The actor is the service account, kind `serviceAccount`, with its principal.
+In `authentication/scim_auth.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomScimServiceAccountAuthenticator` | `TomScimServiceAccountAuthenticator({required bool Function(TomPrincipal principal) mayProvision, TomPrincipal Function(TomClientJwtToken token)? principalOf})` | The authenticator; `principalOf` defaults to `TomBearerAuthentication.convertTokenPayloadToPrincipal`. |
+| `withRole` | `factory TomScimServiceAccountAuthenticator.withRole(String role)` | A service account may provision when it holds `role`. |
+| `mayProvision` | `final bool Function(TomPrincipal principal) mayProvision` | Whether a verified service account may provision. |
+| `authenticate` | `Future<TomScimActor?> authenticate(String? authorizationHeader)` | The service account's actor, or `null`. |
+
+### TomScimActor
+
+The caller a SCIM request runs as. In `authentication/scim_auth.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `username` | `final String username` | `scim`, `scim:<tenant>`, or the service account's username. |
+| `kind` | `final String kind` | `secret` or `serviceAccount`. |
+| `principal` | `final TomPrincipal? principal` | The service account's principal. |
+| `current` | `static TomScimActor? get current` | The actor of the request in progress. |
+| `run` | `Future<T> run<T>(Future<T> Function() body)` | Runs `body` as this actor; a principal is the zone's `TomPrincipal`. |
 
 ### TomScimApi
 
@@ -8295,6 +8430,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 
 | Name | Type | Description |
 | --- | --- | --- |
+| `tomScimBearerOf` | `String? tomScimBearerOf(String? header)` | The bearer token of an `Authorization` header, or `null`. In `authentication/scim_auth.dart`. |
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
 | `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |

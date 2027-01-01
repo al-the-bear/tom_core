@@ -68,6 +68,7 @@ export 'src/tomserver/authentication/saml_endpoints.dart';
 export 'src/tomserver/authentication/saml_flow.dart';
 export 'src/tomserver/authentication/saml_provider.dart';
 export 'src/tomserver/authentication/saml_xml_signature.dart';
+export 'src/tomserver/authentication/scim_auth.dart';
 export 'src/tomserver/authentication/scim_directory.dart';
 export 'src/tomserver/authentication/scim_endpoints.dart';
 export 'src/tomserver/authentication/scim_filter.dart';

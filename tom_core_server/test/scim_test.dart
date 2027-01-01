@@ -17,6 +17,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 import 'fixtures/reflection_fixture.dart' show registerFixtureAccessApi;
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/jwt_test_keys.dart';
+import 'fixtures/scim_domain_store.dart';
 
 const _token = 'scim-secret-for-tests';
 const _enterprise = TomScimSchemas.enterpriseUser;
@@ -244,621 +245,572 @@ void main() {
     });
   });
 
-  group('the SCIM endpoints', () {
-    late Router router;
-    late TomMemoryScimStore store;
-    late List<String> revoked;
+  // The interoperability suite — the requests Entra ID and Okta send — runs
+  // over the document store and over a domain store of typed users, groups
+  // and organizations that answers queries itself.
+  for (final (label, makeStore) in <(String, TomScimStore Function())>[
+    ('a document store', TomMemoryScimStore.new),
+    ('a domain store', DomainScimStore.new),
+  ]) {
+    group('the SCIM endpoints over $label', () {
+      late Router router;
+      late TomScimStore store;
+      late List<String> revoked;
 
-    setUp(() {
-      store = TomMemoryScimStore();
-      revoked = [];
-      TomBean.resetBeanContext();
-      TomBean.withType<TomScimServer>(const TomScimServer());
-      TomScimProvisioning.install(
-        TomScimProvisioning(
-          service: TomScimService(
-            store,
-            revoke: (username) async => revoked.add(username),
-          ),
-          bearerTokens: const ['an-old-token', _token],
-        ),
-      );
-      router = TomEndpointRouting().initializeRouter();
-    });
-
-    tearDown(() {
-      TomScimProvisioning.reset();
-      TomBean.resetBeanContext();
-    });
-
-    Future<_Answer> call(
-      String method,
-      String path, {
-      Object? body,
-      String? token = _token,
-    }) async {
-      final response = await router.call(
-        Request(
-          method,
-          Uri.parse('http://localhost/scim/v2$path'),
-          body: body == null
-              ? null
-              : (body is String ? body : jsonEncode(body)),
-          headers: {
-            'content-type': 'application/scim+json',
-            'authorization': ?(token == null ? null : 'Bearer $token'),
-          },
-          context: {TomRequestLogInfo.contextName: TomRequestLogInfo()},
-        ),
-      );
-      final text = await response.readAsString();
-      return (
-        status: response.statusCode,
-        body: text.isEmpty
-            ? const <String, Object?>{}
-            : (jsonDecode(text) as Map).cast<String, Object?>(),
-        headers: response.headers,
-      );
-    }
-
-    Future<String> create(String userName) async =>
-        (await call('POST', '/Users', body: _user(userName))).body['id']!
-            as String;
-
-    group('discovery', () {
-      test(
-        'the service provider configuration states what is supported',
-        () async {
-          final config = await call('GET', '/ServiceProviderConfig');
-          expect(config.status, 200);
-          expect(config.headers['content-type'], 'application/scim+json');
-          expect((config.body['patch'] as Map)['supported'], isTrue);
-          expect((config.body['filter'] as Map)['supported'], isTrue);
-          expect((config.body['bulk'] as Map)['supported'], isFalse);
-          expect(
-            ((config.body['authenticationSchemes'] as List).single
-                as Map)['type'],
-            'oauthbearertoken',
-          );
-        },
-      );
-
-      test('the resource types and schemas are published', () async {
-        final types = await call('GET', '/ResourceTypes');
-        expect(
-          [for (final t in types.body['Resources'] as List) (t as Map)['name']],
-          ['User', 'Group'],
-        );
-        expect((await call('GET', '/ResourceTypes/User')).status, 200);
-        expect((await call('GET', '/ResourceTypes/Device')).status, 404);
-        final schemas = await call('GET', '/Schemas');
-        expect(schemas.body['totalResults'], 2);
-        expect(
-          (await call('GET', '/Schemas/${TomScimSchemas.group}')).body['name'],
-          'Group',
-        );
-      });
-    });
-
-    test('a rate limit on a SCIM operation answers 429, not an error arm, '
-        'whatever the operation refusal says', () async {
-      TomRateLimits.install(
-        TomRateLimits(
-          rules: [
-            TomRateLimitRule(
-              name: 'scim-config',
-              scope: TomRateLimitScope.key,
-              keyOf: TomRateLimitRule.headerKey('authorization'),
-              limit: 1,
-              window: const Duration(minutes: 1),
-              operations: ['serviceProviderConfig'],
+      setUp(() {
+        store = makeStore();
+        revoked = [];
+        TomBean.resetBeanContext();
+        TomBean.withType<TomScimServer>(const TomScimServer());
+        TomScimProvisioning.install(
+          TomScimProvisioning(
+            service: TomScimService(
+              store,
+              revoke: (username) async => revoked.add(username),
             ),
-          ],
-          operationRefusal: (refusal, request) => Response.ok('{}'),
-        ),
-      );
-      addTearDown(TomRateLimits.reset);
-      Future<_Answer> readConfiguration() =>
-          call('GET', '/ServiceProviderConfig');
-      expect((await readConfiguration()).status, 200);
-      final refused = await readConfiguration();
-      expect(refused.status, 429);
-      expect(refused.headers['retry-after'], isNotNull);
-    });
-
-    group('authentication', () {
-      test('a request without the secret is refused', () async {
-        final none = await call('GET', '/Users', token: null);
-        expect(none, _scimError(401));
-        expect(none.headers['www-authenticate'], startsWith('Bearer'));
-        expect(await call('GET', '/Users', token: 'guess'), _scimError(401));
-      });
-
-      test('every configured secret is admitted, for a rotation', () async {
-        expect(
-          (await call('GET', '/Users', token: 'an-old-token')).status,
-          200,
-        );
-      });
-
-      test('nothing is served before provisioning is installed', () async {
-        TomScimProvisioning.reset();
-        expect(await call('GET', '/Users'), _scimError(404));
-      });
-
-      test('the framework leaves the claimed header to the endpoint', () {
-        final request = Request(
-          'GET',
-          Uri.parse('http://localhost/scim/v2/Users'),
-          headers: {'authorization': 'Bearer $_token'},
-        );
-        expect(
-          extractAuthentication(request).$3,
-          TomCredentialOutcome.endpointCredential,
-        );
-        final elsewhere = Request(
-          'GET',
-          Uri.parse('http://localhost/api/things'),
-          headers: {'authorization': 'Bearer $_token'},
-        );
-        expect(
-          extractAuthentication(elsewhere).$3,
-          TomCredentialOutcome.unreadableToken,
-        );
-      });
-    });
-
-    group('users', () {
-      test('a created user is answered 201 with its location', () async {
-        final created = await call('POST', '/Users', body: _user('alice'));
-        expect(created.status, 201);
-        final id = created.body['id'];
-        expect(id, isNotNull);
-        final meta = created.body['meta']! as Map;
-        expect(meta['resourceType'], 'User');
-        expect(meta['location'], 'http://localhost/scim/v2/Users/$id');
-        expect(created.headers['location'], meta['location']);
-        expect(created.body['schemas'], [TomScimSchemas.user, _enterprise]);
-        expect((created.body[_enterprise]! as Map)['employeeNumber'], '42');
-        expect(created.body['groups'], isEmpty);
-      });
-
-      test(
-        'a second user of the same name is a conflict, in any case',
-        () async {
-          await create('alice');
-          expect(
-            await call('POST', '/Users', body: _user('ALICE')),
-            _scimError(409, 'uniqueness'),
-          );
-        },
-      );
-
-      test('a user without a userName is refused', () async {
-        expect(
-          await call('POST', '/Users', body: {'active': true}),
-          _scimError(400, 'invalidValue'),
-        );
-      });
-
-      test('reads a user, and answers 404 for an unknown id', () async {
-        final id = await create('alice');
-        final read = await call('GET', '/Users/$id');
-        expect(read.status, 200);
-        expect(read.body['userName'], 'alice');
-        expect(await call('GET', '/Users/999'), _scimError(404));
-      });
-
-      test('finds a user by userName, case-insensitively', () async {
-        await create('alice');
-        await create('bob');
-        final found = await call(
-          'GET',
-          '/Users?filter=${Uri.encodeQueryComponent('userName eq "ALICE"')}',
-        );
-        expect(found.body['schemas'], [TomScimSchemas.listResponse]);
-        expect(found.body['totalResults'], 1);
-        expect(
-          ((found.body['Resources']! as List).single as Map)['userName'],
-          'alice',
-        );
-        final none = await call(
-          'GET',
-          '/Users?filter=${Uri.encodeQueryComponent('userName eq "nobody"')}',
-        );
-        expect(none.body['totalResults'], 0);
-        expect(none.body['Resources'], isEmpty);
-      });
-
-      test('finds users by externalId and by a value filter', () async {
-        await create('alice');
-        await create('bob');
-        Future<int> total(String filter) async =>
-            (await call(
-                  'GET',
-                  '/Users?filter=${Uri.encodeQueryComponent(filter)}',
-                )).body['totalResults']!
-                as int;
-        expect(await total('externalId eq "ext-bob"'), 1);
-        expect(await total('emails[type eq "work" and value sw "ali"]'), 1);
-        expect(await total('active eq true'), 2);
-      });
-
-      test('pages through the users', () async {
-        for (final name in ['a', 'b', 'c']) {
-          await create(name);
-        }
-        final page = await call('GET', '/Users?startIndex=2&count=1');
-        expect(page.body['totalResults'], 3);
-        expect(page.body['startIndex'], 2);
-        expect(page.body['itemsPerPage'], 1);
-        expect(
-          ((page.body['Resources']! as List).single as Map)['userName'],
-          'b',
-        );
-        final counted = await call('GET', '/Users?count=0');
-        expect(counted.body['totalResults'], 3);
-        expect(counted.body['Resources'], isEmpty);
-      });
-
-      test('returns the attributes asked for', () async {
-        final id = await create('alice');
-        final narrow = await call('GET', '/Users/$id?attributes=userName');
-        expect(
-          narrow.body.keys,
-          unorderedEquals(['schemas', 'id', 'userName', 'meta']),
-        );
-        final without = await call(
-          'GET',
-          '/Users/$id?excludedAttributes=emails,name',
-        );
-        expect(without.body, isNot(contains('emails')));
-        expect(without.body, isNot(contains('name')));
-        expect(without.body['userName'], 'alice');
-      });
-
-      test('an unreadable filter is refused', () async {
-        expect(
-          await call(
-            'GET',
-            '/Users?filter=${Uri.encodeQueryComponent('userName xx "a"')}',
+            bearerTokens: const ['an-old-token', _token],
           ),
-          _scimError(400, 'invalidFilter'),
         );
+        router = TomEndpointRouting().initializeRouter();
       });
 
-      test('a body that is not JSON is refused', () async {
-        expect(
-          await call('POST', '/Users', body: '{not json'),
-          _scimError(400, 'invalidSyntax'),
-        );
+      tearDown(() {
+        TomScimProvisioning.reset();
+        TomBean.resetBeanContext();
       });
 
-      test('PATCH applies the operations Entra ID sends', () async {
-        final id = await create('alice');
-        final patched = await call(
-          'PATCH',
-          '/Users/$id',
-          body: {
-            'schemas': [TomScimSchemas.patchOp],
-            'Operations': [
-              {
-                'op': 'Replace',
-                'path': 'displayName',
-                'value': 'Alice Example',
-              },
-              {'op': 'Replace', 'path': 'name.givenName', 'value': 'Alice'},
-              {
-                'op': 'Add',
-                'path': 'emails[type eq "home"].value',
-                'value': 'alice@home.test',
-              },
-              {
-                'op': 'Replace',
-                'path': '$_enterprise:department',
-                'value': 'Engineering',
-              },
-              {
-                'op': 'Add',
-                'value': {'title': 'Engineer', 'nickName': 'Al'},
-              },
-            ],
+      Future<_Answer> call(
+        String method,
+        String path, {
+        Object? body,
+        String? token = _token,
+      }) async {
+        final response = await router.call(
+          Request(
+            method,
+            Uri.parse('http://localhost/scim/v2$path'),
+            body: body == null
+                ? null
+                : (body is String ? body : jsonEncode(body)),
+            headers: {
+              'content-type': 'application/scim+json',
+              'authorization': ?(token == null ? null : 'Bearer $token'),
+            },
+            context: {TomRequestLogInfo.contextName: TomRequestLogInfo()},
+          ),
+        );
+        final text = await response.readAsString();
+        return (
+          status: response.statusCode,
+          body: text.isEmpty
+              ? const <String, Object?>{}
+              : (jsonDecode(text) as Map).cast<String, Object?>(),
+          headers: response.headers,
+        );
+      }
+
+      Future<String> create(String userName) async =>
+          (await call('POST', '/Users', body: _user(userName))).body['id']!
+              as String;
+
+      group('discovery', () {
+        test(
+          'the service provider configuration states what is supported',
+          () async {
+            final config = await call('GET', '/ServiceProviderConfig');
+            expect(config.status, 200);
+            expect(config.headers['content-type'], 'application/scim+json');
+            expect((config.body['patch'] as Map)['supported'], isTrue);
+            expect((config.body['filter'] as Map)['supported'], isTrue);
+            expect((config.body['bulk'] as Map)['supported'], isFalse);
+            expect(
+              ((config.body['authenticationSchemes'] as List).single
+                  as Map)['type'],
+              'oauthbearertoken',
+            );
           },
         );
-        expect(patched.status, 200);
-        expect(patched.body['displayName'], 'Alice Example');
-        expect((patched.body['name']! as Map)['givenName'], 'Alice');
-        expect((patched.body['name']! as Map)['familyName'], 'Family');
-        expect(
-          [
-            for (final e in patched.body['emails']! as List)
-              (e as Map)['value'],
-          ],
-          ['alice@example.test', 'alice@home.test'],
-        );
-        expect(
-          (patched.body[_enterprise]! as Map)['department'],
-          'Engineering',
-        );
-        expect(patched.body['title'], 'Engineer');
-        expect((patched.body['meta']! as Map)['version'], 'W/"2"');
-        expect(revoked, isEmpty, reason: 'nothing was taken away');
+
+        test('the resource types and schemas are published', () async {
+          final types = await call('GET', '/ResourceTypes');
+          expect(
+            [
+              for (final t in types.body['Resources'] as List)
+                (t as Map)['name'],
+            ],
+            ['User', 'Group'],
+          );
+          expect((await call('GET', '/ResourceTypes/User')).status, 200);
+          expect((await call('GET', '/ResourceTypes/Device')).status, 404);
+          final schemas = await call('GET', '/Schemas');
+          expect(schemas.body['totalResults'], 2);
+          expect(
+            (await call(
+              'GET',
+              '/Schemas/${TomScimSchemas.group}',
+            )).body['name'],
+            'Group',
+          );
+        });
       });
 
-      test(
-        'PATCH removes a value and a value of a multi-valued attribute',
-        () async {
+      test('a rate limit on a SCIM operation answers 429, not an error arm, '
+          'whatever the operation refusal says', () async {
+        TomRateLimits.install(
+          TomRateLimits(
+            rules: [
+              TomRateLimitRule(
+                name: 'scim-config',
+                scope: TomRateLimitScope.key,
+                keyOf: TomRateLimitRule.headerKey('authorization'),
+                limit: 1,
+                window: const Duration(minutes: 1),
+                operations: ['serviceProviderConfig'],
+              ),
+            ],
+            operationRefusal: (refusal, request) => Response.ok('{}'),
+          ),
+        );
+        addTearDown(TomRateLimits.reset);
+        Future<_Answer> readConfiguration() =>
+            call('GET', '/ServiceProviderConfig');
+        expect((await readConfiguration()).status, 200);
+        final refused = await readConfiguration();
+        expect(refused.status, 429);
+        expect(refused.headers['retry-after'], isNotNull);
+      });
+
+      group('authentication', () {
+        test('a request without the secret is refused', () async {
+          final none = await call('GET', '/Users', token: null);
+          expect(none, _scimError(401));
+          expect(none.headers['www-authenticate'], startsWith('Bearer'));
+          expect(await call('GET', '/Users', token: 'guess'), _scimError(401));
+        });
+
+        test('every configured secret is admitted, for a rotation', () async {
+          expect(
+            (await call('GET', '/Users', token: 'an-old-token')).status,
+            200,
+          );
+        });
+
+        test('nothing is served before provisioning is installed', () async {
+          TomScimProvisioning.reset();
+          expect(await call('GET', '/Users'), _scimError(404));
+        });
+
+        test('the framework leaves the claimed header to the endpoint', () {
+          final request = Request(
+            'GET',
+            Uri.parse('http://localhost/scim/v2/Users'),
+            headers: {'authorization': 'Bearer $_token'},
+          );
+          expect(
+            extractAuthentication(request).$3,
+            TomCredentialOutcome.endpointCredential,
+          );
+          final elsewhere = Request(
+            'GET',
+            Uri.parse('http://localhost/api/things'),
+            headers: {'authorization': 'Bearer $_token'},
+          );
+          expect(
+            extractAuthentication(elsewhere).$3,
+            TomCredentialOutcome.unreadableToken,
+          );
+        });
+      });
+
+      group('users', () {
+        test('a created user is answered 201 with its location', () async {
+          final created = await call('POST', '/Users', body: _user('alice'));
+          expect(created.status, 201);
+          final id = created.body['id'];
+          expect(id, isNotNull);
+          final meta = created.body['meta']! as Map;
+          expect(meta['resourceType'], 'User');
+          expect(meta['location'], 'http://localhost/scim/v2/Users/$id');
+          expect(created.headers['location'], meta['location']);
+          expect(created.body['schemas'], [TomScimSchemas.user, _enterprise]);
+          expect((created.body[_enterprise]! as Map)['employeeNumber'], '42');
+          expect(created.body['groups'], isEmpty);
+        });
+
+        test(
+          'a second user of the same name is a conflict, in any case',
+          () async {
+            await create('alice');
+            expect(
+              await call('POST', '/Users', body: _user('ALICE')),
+              _scimError(409, 'uniqueness'),
+            );
+          },
+        );
+
+        test('a user without a userName is refused', () async {
+          expect(
+            await call('POST', '/Users', body: {'active': true}),
+            _scimError(400, 'invalidValue'),
+          );
+        });
+
+        test('reads a user, and answers 404 for an unknown id', () async {
+          final id = await create('alice');
+          final read = await call('GET', '/Users/$id');
+          expect(read.status, 200);
+          expect(read.body['userName'], 'alice');
+          expect(await call('GET', '/Users/999'), _scimError(404));
+        });
+
+        test('finds a user by userName, case-insensitively', () async {
+          await create('alice');
+          await create('bob');
+          final found = await call(
+            'GET',
+            '/Users?filter=${Uri.encodeQueryComponent('userName eq "ALICE"')}',
+          );
+          expect(found.body['schemas'], [TomScimSchemas.listResponse]);
+          expect(found.body['totalResults'], 1);
+          expect(
+            ((found.body['Resources']! as List).single as Map)['userName'],
+            'alice',
+          );
+          final none = await call(
+            'GET',
+            '/Users?filter=${Uri.encodeQueryComponent('userName eq "nobody"')}',
+          );
+          expect(none.body['totalResults'], 0);
+          expect(none.body['Resources'], isEmpty);
+        });
+
+        test('finds users by externalId and by a value filter', () async {
+          await create('alice');
+          await create('bob');
+          Future<int> total(String filter) async =>
+              (await call(
+                    'GET',
+                    '/Users?filter=${Uri.encodeQueryComponent(filter)}',
+                  )).body['totalResults']!
+                  as int;
+          expect(await total('externalId eq "ext-bob"'), 1);
+          expect(await total('emails[type eq "work" and value sw "ali"]'), 1);
+          expect(await total('active eq true'), 2);
+        });
+
+        test('pages through the users', () async {
+          for (final name in ['a', 'b', 'c']) {
+            await create(name);
+          }
+          final page = await call('GET', '/Users?startIndex=2&count=1');
+          expect(page.body['totalResults'], 3);
+          expect(page.body['startIndex'], 2);
+          expect(page.body['itemsPerPage'], 1);
+          expect(
+            ((page.body['Resources']! as List).single as Map)['userName'],
+            'b',
+          );
+          final counted = await call('GET', '/Users?count=0');
+          expect(counted.body['totalResults'], 3);
+          expect(counted.body['Resources'], isEmpty);
+        });
+
+        test('returns the attributes asked for', () async {
+          final id = await create('alice');
+          final narrow = await call('GET', '/Users/$id?attributes=userName');
+          expect(
+            narrow.body.keys,
+            unorderedEquals(['schemas', 'id', 'userName', 'meta']),
+          );
+          final without = await call(
+            'GET',
+            '/Users/$id?excludedAttributes=emails,name',
+          );
+          expect(without.body, isNot(contains('emails')));
+          expect(without.body, isNot(contains('name')));
+          expect(without.body['userName'], 'alice');
+        });
+
+        test('an unreadable filter is refused', () async {
+          expect(
+            await call(
+              'GET',
+              '/Users?filter=${Uri.encodeQueryComponent('userName xx "a"')}',
+            ),
+            _scimError(400, 'invalidFilter'),
+          );
+        });
+
+        test('a body that is not JSON is refused', () async {
+          expect(
+            await call('POST', '/Users', body: '{not json'),
+            _scimError(400, 'invalidSyntax'),
+          );
+        });
+
+        test('PATCH applies the operations Entra ID sends', () async {
           final id = await create('alice');
           final patched = await call(
             'PATCH',
             '/Users/$id',
             body: {
+              'schemas': [TomScimSchemas.patchOp],
               'Operations': [
-                {'op': 'remove', 'path': 'displayName'},
-                {'op': 'remove', 'path': 'emails[type eq "work"]'},
+                {
+                  'op': 'Replace',
+                  'path': 'displayName',
+                  'value': 'Alice Example',
+                },
+                {'op': 'Replace', 'path': 'name.givenName', 'value': 'Alice'},
+                {
+                  'op': 'Add',
+                  'path': 'emails[type eq "home"].value',
+                  'value': 'alice@home.test',
+                },
+                {
+                  'op': 'Replace',
+                  'path': '$_enterprise:department',
+                  'value': 'Engineering',
+                },
+                {
+                  'op': 'Add',
+                  'value': {'title': 'Engineer', 'nickName': 'Al'},
+                },
               ],
             },
           );
-          expect(patched.body, isNot(contains('displayName')));
-          expect(patched.body['emails'], isEmpty);
-        },
-      );
-
-      test('PATCH of an attribute the service owns is refused', () async {
-        final id = await create('alice');
-        expect(
-          await call(
-            'PATCH',
-            '/Users/$id',
-            body: {
-              'Operations': [
-                {'op': 'replace', 'path': 'id', 'value': '99'},
-              ],
-            },
-          ),
-          _scimError(400, 'mutability'),
-        );
-        expect(
-          await call(
-            'PATCH',
-            '/Users/$id',
-            body: {
-              'Operations': [
-                {'op': 'remove'},
-              ],
-            },
-          ),
-          _scimError(400, 'noTarget'),
-        );
-        expect(
-          await call(
-            'PATCH',
-            '/Users/$id',
-            body: {
-              'Operations': [
-                {'op': 'move', 'path': 'title'},
-              ],
-            },
-          ),
-          _scimError(400, 'invalidSyntax'),
-        );
-      });
-
-      test('PUT replaces the user; renaming revokes the old name', () async {
-        final id = await create('alice');
-        final replaced = await call(
-          'PUT',
-          '/Users/$id',
-          body: {..._user('alice.new'), 'title': 'Lead'},
-        );
-        expect(replaced.status, 200);
-        expect(replaced.body['userName'], 'alice.new');
-        expect(replaced.body['id'], id);
-        expect(revoked, ['alice']);
-      });
-    });
-
-    group('groups', () {
-      test('a group with members references them, and they list it', () async {
-        final alice = await create('alice');
-        final created = await call(
-          'POST',
-          '/Groups',
-          body: {
-            'schemas': [TomScimSchemas.group],
-            'displayName': 'Admins',
-            'members': [
-              {'value': alice, 'display': 'alice'},
+          expect(patched.status, 200);
+          expect(patched.body['displayName'], 'Alice Example');
+          expect((patched.body['name']! as Map)['givenName'], 'Alice');
+          expect((patched.body['name']! as Map)['familyName'], 'Family');
+          expect(
+            [
+              for (final e in patched.body['emails']! as List)
+                (e as Map)['value'],
             ],
+            ['alice@example.test', 'alice@home.test'],
+          );
+          expect(
+            (patched.body[_enterprise]! as Map)['department'],
+            'Engineering',
+          );
+          expect(patched.body['title'], 'Engineer');
+          expect((patched.body['meta']! as Map)['version'], 'W/"2"');
+          expect(revoked, isEmpty, reason: 'nothing was taken away');
+        });
+
+        test(
+          'PATCH removes a value and a value of a multi-valued attribute',
+          () async {
+            final id = await create('alice');
+            final patched = await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {'op': 'remove', 'path': 'displayName'},
+                  {'op': 'remove', 'path': 'emails[type eq "work"]'},
+                ],
+              },
+            );
+            expect(patched.body, isNot(contains('displayName')));
+            expect(patched.body['emails'], isEmpty);
           },
         );
-        expect(created.status, 201);
-        final member = (created.body['members']! as List).single as Map;
-        expect(member['value'], alice);
-        expect(member[r'$ref'], 'http://localhost/scim/v2/Users/$alice');
-        final user = await call('GET', '/Users/$alice');
-        final group = (user.body['groups']! as List).single as Map;
-        expect(group['value'], created.body['id']);
-        expect(group['display'], 'Admins');
+
+        test('PATCH of an attribute the service owns is refused', () async {
+          final id = await create('alice');
+          expect(
+            await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {'op': 'replace', 'path': 'id', 'value': '99'},
+                ],
+              },
+            ),
+            _scimError(400, 'mutability'),
+          );
+          expect(
+            await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {'op': 'remove'},
+                ],
+              },
+            ),
+            _scimError(400, 'noTarget'),
+          );
+          expect(
+            await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {'op': 'move', 'path': 'title'},
+                ],
+              },
+            ),
+            _scimError(400, 'invalidSyntax'),
+          );
+        });
+
+        test('PUT replaces the user; renaming revokes the old name', () async {
+          final id = await create('alice');
+          final replaced = await call(
+            'PUT',
+            '/Users/$id',
+            body: {..._user('alice.new'), 'title': 'Lead'},
+          );
+          expect(replaced.status, 200);
+          expect(replaced.body['userName'], 'alice.new');
+          expect(replaced.body['id'], id);
+          expect(revoked, ['alice']);
+        });
       });
 
-      test('a member that does not exist is refused', () async {
-        expect(
+      group('groups', () {
+        test(
+          'a group with members references them, and they list it',
+          () async {
+            final alice = await create('alice');
+            final created = await call(
+              'POST',
+              '/Groups',
+              body: {
+                'schemas': [TomScimSchemas.group],
+                'displayName': 'Admins',
+                'members': [
+                  {'value': alice, 'display': 'alice'},
+                ],
+              },
+            );
+            expect(created.status, 201);
+            final member = (created.body['members']! as List).single as Map;
+            expect(member['value'], alice);
+            expect(member[r'$ref'], 'http://localhost/scim/v2/Users/$alice');
+            final user = await call('GET', '/Users/$alice');
+            final group = (user.body['groups']! as List).single as Map;
+            expect(group['value'], created.body['id']);
+            expect(group['display'], 'Admins');
+          },
+        );
+
+        test('a member that does not exist is refused', () async {
+          expect(
+            await call(
+              'POST',
+              '/Groups',
+              body: {
+                'displayName': 'Admins',
+                'members': [
+                  {'value': '404'},
+                ],
+              },
+            ),
+            _scimError(400, 'invalidValue'),
+          );
+        });
+
+        test('is found by displayName without its members', () async {
+          final alice = await create('alice');
           await call(
             'POST',
             '/Groups',
             body: {
               'displayName': 'Admins',
               'members': [
-                {'value': '404'},
-              ],
-            },
-          ),
-          _scimError(400, 'invalidValue'),
-        );
-      });
-
-      test('is found by displayName without its members', () async {
-        final alice = await create('alice');
-        await call(
-          'POST',
-          '/Groups',
-          body: {
-            'displayName': 'Admins',
-            'members': [
-              {'value': alice},
-            ],
-          },
-        );
-        final found = await call(
-          'GET',
-          '/Groups?filter=${Uri.encodeQueryComponent('displayName eq "admins"')}'
-              '&excludedAttributes=members',
-        );
-        final group = (found.body['Resources']! as List).single as Map;
-        expect(group['displayName'], 'Admins');
-        expect(group, isNot(contains('members')));
-      });
-
-      test('membership changes in every form identity providers send, and '
-          'each revokes the member it touches', () async {
-        final alice = await create('alice');
-        final bob = await create('bob');
-        final carol = await create('carol');
-        final id = (await call(
-          'POST',
-          '/Groups',
-          body: {'displayName': 'Admins'},
-        )).body['id'];
-
-        // Entra ID and Okta: add members with a list value.
-        await call(
-          'PATCH',
-          '/Groups/$id',
-          body: {
-            'Operations': [
-              {
-                'op': 'Add',
-                'path': 'members',
-                'value': [
-                  {'value': alice},
-                  {'value': bob},
-                  {'value': carol},
-                ],
-              },
-            ],
-          },
-        );
-        expect(revoked, unorderedEquals(['alice', 'bob', 'carol']));
-        revoked.clear();
-
-        // Okta: remove one member by a value filter.
-        await call(
-          'PATCH',
-          '/Groups/$id',
-          body: {
-            'Operations': [
-              {'op': 'remove', 'path': 'members[value eq "$alice"]'},
-            ],
-          },
-        );
-        expect(revoked, ['alice']);
-        revoked.clear();
-
-        // Entra ID: remove members with a list value.
-        final group = await call(
-          'PATCH',
-          '/Groups/$id',
-          body: {
-            'Operations': [
-              {
-                'op': 'Remove',
-                'path': 'members',
-                'value': [
-                  {'value': bob},
-                ],
-              },
-            ],
-          },
-        );
-        expect(revoked, ['bob']);
-        expect(
-          [for (final m in group.body['members']! as List) (m as Map)['value']],
-          [carol],
-        );
-      });
-
-      test('a rename revokes every member; a delete does too', () async {
-        final alice = await create('alice');
-        final id = (await call(
-          'POST',
-          '/Groups',
-          body: {
-            'displayName': 'Admins',
-            'members': [
-              {'value': alice},
-            ],
-          },
-        )).body['id'];
-        revoked.clear();
-        await call(
-          'PATCH',
-          '/Groups/$id',
-          body: {
-            'Operations': [
-              {
-                'op': 'replace',
-                'value': {'displayName': 'Administrators'},
-              },
-            ],
-          },
-        );
-        expect(revoked, ['alice']);
-        revoked.clear();
-        expect((await call('DELETE', '/Groups/$id')).status, 204);
-        expect(revoked, ['alice']);
-        expect(await call('GET', '/Groups/$id'), _scimError(404));
-      });
-    });
-
-    group('deprovisioning', () {
-      test(
-        'deactivating a user revokes them, whatever spelling of false',
-        () async {
-          final id = await create('alice');
-          final deactivated = await call(
-            'PATCH',
-            '/Users/$id',
-            body: {
-              'Operations': [
-                {'op': 'Replace', 'path': 'active', 'value': 'False'},
+                {'value': alice},
               ],
             },
           );
-          expect(deactivated.body['active'], isFalse);
-          expect(revoked, ['alice']);
-          // Reactivating takes nothing away.
+          final found = await call(
+            'GET',
+            '/Groups?filter=${Uri.encodeQueryComponent('displayName eq "admins"')}'
+                '&excludedAttributes=members',
+          );
+          final group = (found.body['Resources']! as List).single as Map;
+          expect(group['displayName'], 'Admins');
+          expect(group, isNot(contains('members')));
+        });
+
+        test('membership changes in every form identity providers send, and '
+            'each revokes the member it touches', () async {
+          final alice = await create('alice');
+          final bob = await create('bob');
+          final carol = await create('carol');
+          final id = (await call(
+            'POST',
+            '/Groups',
+            body: {'displayName': 'Admins'},
+          )).body['id'];
+
+          // Entra ID and Okta: add members with a list value.
           await call(
             'PATCH',
-            '/Users/$id',
+            '/Groups/$id',
             body: {
               'Operations': [
                 {
-                  'op': 'replace',
-                  'value': {'active': true},
+                  'op': 'Add',
+                  'path': 'members',
+                  'value': [
+                    {'value': alice},
+                    {'value': bob},
+                    {'value': carol},
+                  ],
                 },
               ],
             },
           );
-          expect(revoked, ['alice']);
-        },
-      );
+          expect(revoked, unorderedEquals(['alice', 'bob', 'carol']));
+          revoked.clear();
 
-      test(
-        'deleting a user revokes them and takes them out of their groups',
-        () async {
+          // Okta: remove one member by a value filter.
+          await call(
+            'PATCH',
+            '/Groups/$id',
+            body: {
+              'Operations': [
+                {'op': 'remove', 'path': 'members[value eq "$alice"]'},
+              ],
+            },
+          );
+          expect(revoked, ['alice']);
+          revoked.clear();
+
+          // Entra ID: remove members with a list value.
+          final group = await call(
+            'PATCH',
+            '/Groups/$id',
+            body: {
+              'Operations': [
+                {
+                  'op': 'Remove',
+                  'path': 'members',
+                  'value': [
+                    {'value': bob},
+                  ],
+                },
+              ],
+            },
+          );
+          expect(revoked, ['bob']);
+          expect(
+            [
+              for (final m in group.body['members']! as List)
+                (m as Map)['value'],
+            ],
+            [carol],
+          );
+        });
+
+        test('a rename revokes every member; a delete does too', () async {
           final alice = await create('alice');
-          final group = (await call(
+          final id = (await call(
             'POST',
             '/Groups',
             body: {
@@ -869,18 +821,86 @@ void main() {
             },
           )).body['id'];
           revoked.clear();
-          expect((await call('DELETE', '/Users/$alice')).status, 204);
-          expect(revoked, ['alice']);
-          expect(await call('GET', '/Users/$alice'), _scimError(404));
-          expect(
-            (await call('GET', '/Groups/$group')).body['members'],
-            isEmpty,
+          await call(
+            'PATCH',
+            '/Groups/$id',
+            body: {
+              'Operations': [
+                {
+                  'op': 'replace',
+                  'value': {'displayName': 'Administrators'},
+                },
+              ],
+            },
           );
-        },
-      );
-    });
-  });
+          expect(revoked, ['alice']);
+          revoked.clear();
+          expect((await call('DELETE', '/Groups/$id')).status, 204);
+          expect(revoked, ['alice']);
+          expect(await call('GET', '/Groups/$id'), _scimError(404));
+        });
+      });
 
+      group('deprovisioning', () {
+        test(
+          'deactivating a user revokes them, whatever spelling of false',
+          () async {
+            final id = await create('alice');
+            final deactivated = await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {'op': 'Replace', 'path': 'active', 'value': 'False'},
+                ],
+              },
+            );
+            expect(deactivated.body['active'], isFalse);
+            expect(revoked, ['alice']);
+            // Reactivating takes nothing away.
+            await call(
+              'PATCH',
+              '/Users/$id',
+              body: {
+                'Operations': [
+                  {
+                    'op': 'replace',
+                    'value': {'active': true},
+                  },
+                ],
+              },
+            );
+            expect(revoked, ['alice']);
+          },
+        );
+
+        test(
+          'deleting a user revokes them and takes them out of their groups',
+          () async {
+            final alice = await create('alice');
+            final group = (await call(
+              'POST',
+              '/Groups',
+              body: {
+                'displayName': 'Admins',
+                'members': [
+                  {'value': alice},
+                ],
+              },
+            )).body['id'];
+            revoked.clear();
+            expect((await call('DELETE', '/Users/$alice')).status, 204);
+            expect(revoked, ['alice']);
+            expect(await call('GET', '/Users/$alice'), _scimError(404));
+            expect(
+              (await call('GET', '/Groups/$group')).body['members'],
+              isEmpty,
+            );
+          },
+        );
+      });
+    });
+  }
   group('deprovisioning revokes access', () {
     late TomMemoryScimStore store;
     late TomScimService service;

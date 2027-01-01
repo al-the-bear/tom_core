@@ -50,17 +50,39 @@
 /// SHA-256 digests. Installing claims the `/scim/v2/` paths in
 /// `TomEndpointCredentials`, so the framework's bearer middleware leaves the
 /// header to these endpoints instead of refusing it as a token of its own.
+///
+/// With a service account's OAuth access token: a service account of the
+/// tenant obtains a token with the client-credentials grant and sends it as
+/// the bearer. A [TomScimServiceAccountAuthenticator] verifies it as every
+/// token of this server and admits the service account when it holds the
+/// provisioning right; the secrets keep working beside it:
+///
+/// ```yaml
+/// scim:
+///   serviceAccountRole: uam.provisioning   # the role a service account needs
+/// ```
+///
+/// The admitted caller is the request's [TomScimActor]; a service account's
+/// principal is the zone's `TomPrincipal` for the rest of the request, so
+/// rights checks and the audit trail see the service account. A service
+/// account without the right is answered `403` (`scim.forbidden`).
+///
+/// ## Versions
+///
+/// A resource is answered with an `ETag` header (`W/"<version>"`, its
+/// `meta.version`); a PUT, PATCH or DELETE carrying `If-Match` is refused
+/// `412` when the resource moved on (see `TomScimService`).
 library;
 
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
 
 import '../configuration/base_server_configuration.dart';
 import '../endpoints/endpoint_annotation.dart';
 import '../server/server.dart';
+import 'scim_auth.dart';
 import 'scim_resource.dart';
 import 'scim_service.dart';
 
@@ -68,7 +90,9 @@ import 'scim_service.dart';
 class TomScimProvisioning {
   /// Creates the configuration: [service] answers, and a caller presenting
   /// one of [bearerTokens] is admitted outside every tenant, one presenting a
-  /// tenant's [tenantBearerTokens] inside that tenant.
+  /// tenant's [tenantBearerTokens] inside that tenant. [authenticators] are
+  /// tried after the secrets — a [TomScimServiceAccountAuthenticator] admits a
+  /// service account's OAuth token.
   ///
   /// [baseUrl] is the address resources are published under
   /// (`meta.location`); by default, the address the request arrived at.
@@ -76,17 +100,17 @@ class TomScimProvisioning {
     required this.service,
     List<String> bearerTokens = const [],
     Map<String, List<String>> tenantBearerTokens = const {},
+    List<TomScimAuthenticator> authenticators = const [],
     this.baseUrl,
-  }) : _digests = _digestsOf(bearerTokens),
-       _tenantDigests = {
-         for (final entry in tenantBearerTokens.entries)
-           entry.key: _digestsOf(entry.value),
-       } {
-    if (_digests.isEmpty &&
-        _tenantDigests.values.every((digests) => digests.isEmpty)) {
+  }) : _secrets = TomScimSecretAuthenticator(
+         bearerTokens: bearerTokens,
+         tenantBearerTokens: tenantBearerTokens,
+       ),
+       _authenticators = List.unmodifiable(authenticators) {
+    if (_secrets.isEmpty && _authenticators.isEmpty) {
       throw TomScimException(
         'scim.not_enabled',
-        'SCIM provisioning needs at least one bearer token.',
+        'SCIM provisioning needs at least one bearer token or authenticator.',
         status: 404,
       );
     }
@@ -104,20 +128,18 @@ class TomScimProvisioning {
   /// The published base address, or `null` for the request's own.
   final String? baseUrl;
 
-  final List<List<int>> _digests;
+  final TomScimSecretAuthenticator _secrets;
 
-  final Map<String, List<List<int>>> _tenantDigests;
+  final List<TomScimAuthenticator> _authenticators;
+
+  /// Every authenticator, the secrets first.
+  List<TomScimAuthenticator> get authenticators => [
+    if (!_secrets.isEmpty) _secrets,
+    ..._authenticators,
+  ];
 
   /// The tenants that have secrets of their own.
-  Set<String> get tenants => {
-    for (final entry in _tenantDigests.entries)
-      if (entry.value.isNotEmpty) entry.key,
-  };
-
-  static List<List<int>> _digestsOf(List<String> tokens) => [
-    for (final token in tokens)
-      if (token.isNotEmpty) _digest(token),
-  ];
+  Set<String> get tenants => _secrets.tenants;
 
   static TomScimProvisioning? _installed;
 
@@ -137,10 +159,11 @@ class TomScimProvisioning {
   }
 
   /// Reads `scim.bearerTokens` (a list, or one string), each tenant's
-  /// `scim.tenants.<id>.bearerTokens` and `scim.baseUrl` from the
-  /// configuration tree.
+  /// `scim.tenants.<id>.bearerTokens`, `scim.serviceAccountRole` (a service
+  /// account holding that role is admitted by its OAuth token) and
+  /// `scim.baseUrl` from the configuration tree.
   ///
-  /// Throws `scim.not_enabled` when no token is configured: an endpoint that
+  /// Throws `scim.not_enabled` when nobody is admitted: an endpoint that
   /// admits nobody is a configuration mistake worth stopping the start for.
   factory TomScimProvisioning.fromConfiguration(
     TomScimService service, [
@@ -171,10 +194,17 @@ class TomScimProvisioning {
     final baseUrl = provider.exists('$configurationKey.baseUrl')
         ? '${provider.get('$configurationKey.baseUrl')}'
         : null;
+    final role = provider.exists('$configurationKey.serviceAccountRole')
+        ? '${provider.get('$configurationKey.serviceAccountRole')}'
+        : null;
     return TomScimProvisioning(
       service: service,
       bearerTokens: tokens,
       tenantBearerTokens: tenantTokens,
+      authenticators: [
+        if (role != null && role.isNotEmpty)
+          TomScimServiceAccountAuthenticator.withRole(role),
+      ],
       baseUrl: baseUrl,
     );
   }
@@ -183,39 +213,29 @@ class TomScimProvisioning {
   /// carries a configured secret.
   void requireAuthorized(String? header) {
     if (authorizes(header)) return;
-    throw TomScimException(
-      'scim.unauthorized',
-      'The request does not carry a SCIM bearer token of this server.',
-      status: 401,
-    );
+    throw _unauthorized();
   }
 
   /// Whether the `Authorization` header [header] carries a secret of the
   /// tenant in context — or, outside every tenant, of the deployment.
-  bool authorizes(String? header) {
-    final tenant = TomTenantContext.currentId;
-    final digests = tenant == null
-        ? _digests
-        : (_tenantDigests[tenant] ?? const <List<int>>[]);
-    if (header == null) return false;
-    final space = header.indexOf(' ');
-    if (space < 0 || header.substring(0, space).toLowerCase() != 'bearer') {
-      return false;
+  bool authorizes(String? header) => _secrets.admits(header);
+
+  /// The actor [header] admits: the first authenticator that admits it, the
+  /// secrets first. Throws `scim.unauthorized` when none does, and
+  /// `scim.forbidden` for a service account without the right.
+  Future<TomScimActor> authenticate(String? header) async {
+    for (final authenticator in authenticators) {
+      final actor = await authenticator.authenticate(header);
+      if (actor != null) return actor;
     }
-    final presented = _digest(header.substring(space + 1).trim());
-    var admitted = false;
-    for (final digest in digests) {
-      var difference = 0;
-      for (var i = 0; i < digest.length; i++) {
-        difference |= digest[i] ^ presented[i];
-      }
-      admitted |= difference == 0;
-    }
-    return admitted;
+    throw _unauthorized();
   }
 
-  static List<int> _digest(String token) =>
-      crypto.sha256.convert(utf8.encode(token)).bytes;
+  static TomScimException _unauthorized() => TomScimException(
+    'scim.unauthorized',
+    'The request does not carry a SCIM bearer token of this server.',
+    status: 401,
+  );
 }
 
 /// The SCIM 2.0 endpoints (RFC 7644).
@@ -445,7 +465,13 @@ class TomScimServer implements TomScimApi {
     String id,
   ) => _serve(
     request,
-    (s, base) async => s.replace(type, id, await _body(request), base),
+    (s, base) async => s.replace(
+      type,
+      id,
+      await _body(request),
+      base,
+      ifMatch: request.headers['if-match'],
+    ),
   );
 
   Future<Response> _patch(
@@ -454,7 +480,13 @@ class TomScimServer implements TomScimApi {
     String id,
   ) => _serve(
     request,
-    (s, base) async => s.patch(type, id, await _body(request), base),
+    (s, base) async => s.patch(
+      type,
+      id,
+      await _body(request),
+      base,
+      ifMatch: request.headers['if-match'],
+    ),
   );
 
   Future<Response> _delete(
@@ -462,7 +494,7 @@ class TomScimServer implements TomScimApi {
     TomScimResourceType type,
     String id,
   ) => _serve(request, (s, base) async {
-    await s.delete(type, id);
+    await s.delete(type, id, ifMatch: request.headers['if-match']);
     return null;
   }, status: 204);
 
@@ -483,27 +515,32 @@ class TomScimServer implements TomScimApi {
         ),
       );
     }
+    final TomScimActor actor;
     try {
-      provisioning.requireAuthorized(request.headers['authorization']);
+      actor = await provisioning.authenticate(request.headers['authorization']);
     } on TomScimException catch (refused) {
       return _error(
         refused,
-        headers: const {'WWW-Authenticate': 'Bearer realm="scim"'},
+        headers: refused.status == 401
+            ? const {'WWW-Authenticate': 'Bearer realm="scim"'}
+            : const {},
       );
     }
     final base =
         provisioning.baseUrl ?? '${request.requestedUri.origin}/scim/v2';
     try {
-      final result = await action(provisioning.service, base);
+      final result = await actor.run(() => action(provisioning.service, base));
       if (result == null) return Response(status);
-      final location = result is Map ? result['meta'] : null;
+      final meta = result is Map ? result['meta'] : null;
       return Response(
         status,
         body: jsonEncode(result),
         headers: {
           TomHeader.contentType: mediaType,
-          if (status == 201 && location is Map && location['location'] != null)
-            TomHeader.location: '${location['location']}',
+          if (status == 201 && meta is Map && meta['location'] != null)
+            TomHeader.location: '${meta['location']}',
+          if (meta is Map && meta['version'] != null)
+            'ETag': '${meta['version']}',
         },
       );
     } on TomScimException catch (error) {

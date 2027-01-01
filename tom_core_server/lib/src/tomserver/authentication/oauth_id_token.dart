@@ -95,7 +95,7 @@ class TomOAuthIdTokenVerifier {
       throw TomOAuthException(
         'oauth.flow.jwks_unavailable',
         "The key set of provider '${provider.id}' at $jwksUri cannot be "
-            'read: ${error.defaultUserMessage}',
+            'read (${error.key}).',
         parameters: {'provider': provider.id, 'url': jwksUri},
         rootException: error,
       );

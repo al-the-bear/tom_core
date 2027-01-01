@@ -389,7 +389,18 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomScimComparison` | class | `attr op value`, or `attr pr`. |
 | `scimValues` / `scimLookup` / `scimKeyOf` | top-level function | Case-insensitive reads of a SCIM JSON document. |
 | `TomScimService` | class | The SCIM service provider over a store, and the revocations deprovisioning makes. |
-| `TomScimProvisioning` | class | The installed SCIM service and the bearer secrets that may call it, read from `scim`. |
+| `TomScimProvisioning` | class | The installed SCIM service and the authenticators that may call it, read from `scim`. |
+| `TomScimUserDeletion` | enum | What a DELETE of a user does: delete, or freeze. |
+| `TomScimContext` | class | The context a store write runs in: actor and origin. |
+| `TomScimAuditEvent` | class | One SCIM change, for the audit hook, with its actor. |
+| `TomScimQueryStore` | abstract interface class | A store that answers queries itself: query pushdown, a member's groups, account matching. |
+| `TomScimQuery` | class | The parsed filter and the page handed to a query store. |
+| `TomScimPage` | class | A query store's page and its total. |
+| `TomScimAuthenticator` | abstract interface class | Admits a SCIM client by its `Authorization` header. |
+| `TomScimSecretAuthenticator` | class | Admits a static secret of the deployment or the tenant. |
+| `TomScimServiceAccountAuthenticator` | class | Admits a service account's OAuth access token holding the provisioning right. |
+| `TomScimActor` | class | The caller a SCIM request runs as. |
+| `tomScimBearerOf` | top-level function | The bearer token of an `Authorization` header. |
 | `TomScimApi` | abstract class | The SCIM 2.0 endpoints under `/scim/v2` (`@tomService`). |
 | `TomScimServer` | class | The default SCIM endpoint component, in `application/scim+json`. |
 | `TomScimIdentityDirectory` | class | Single sign-on over the provisioned users, with roles from their groups. |
@@ -2330,23 +2341,33 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSchemaSnapshotter` | Database Migration |
 | `TomSchemaTable` | Database Migration |
 | `TomSchemaVersionCheck` | Database Migration |
+| `TomScimActor` | Authentication |
 | `TomScimAnd` | Authentication |
 | `TomScimApi` | Authentication |
+| `TomScimAuditEvent` | Authentication |
+| `TomScimAuthenticator` | Authentication |
 | `TomScimComparison` | Authentication |
+| `TomScimContext` | Authentication |
 | `TomScimException` | Authentication |
 | `TomScimFilter` | Authentication |
 | `TomScimIdentityDirectory` | Authentication |
 | `TomScimNot` | Authentication |
 | `TomScimOr` | Authentication |
+| `TomScimPage` | Authentication |
 | `TomScimPath` | Authentication |
 | `TomScimProvisioning` | Authentication |
+| `TomScimQuery` | Authentication |
+| `TomScimQueryStore` | Authentication |
 | `TomScimResource` | Authentication |
 | `TomScimResourceRow` | Authentication |
 | `TomScimResourceType` | Authentication |
 | `TomScimSchemas` | Authentication |
+| `TomScimSecretAuthenticator` | Authentication |
 | `TomScimServer` | Authentication |
 | `TomScimService` | Authentication |
+| `TomScimServiceAccountAuthenticator` | Authentication |
 | `TomScimStore` | Authentication |
+| `TomScimUserDeletion` | Authentication |
 | `TomScimValuePath` | Authentication |
 | `TomSecurityHeaders` | Server |
 | `TomSecurityHeadersException` | Server |
