@@ -95,6 +95,7 @@ abstract final class TomRequestCache {
     'tom_key_challenge',
     'tom_totp_step',
     'tom_two_factor_attempt',
+    'tom_pending_sign_in',
     'tom_two_factor_send',
     'tom_workload_proof',
     'tom_quorum_proposal',

@@ -165,11 +165,11 @@ class Tom2FAEnrolment {
 /// [enrolmentData] because the server must confirm against a copy the user's
 /// browser could not have edited on the way past.
 ///
-/// Carried between [Tom2FAEnrolmentSupport.beginEnrolment] and
-/// [Tom2FAEnrolmentSupport.confirmEnrolment] in the interim token — see
-/// [Tom2FAEnrolmentClaims] — so enrolment is as stateless as verification and
-/// any instance can finish what another started. Nothing is written to the
-/// [Tom2FAEnrolmentStore] until confirmation succeeds.
+/// Kept between [Tom2FAEnrolmentSupport.beginEnrolment] and
+/// [Tom2FAEnrolmentSupport.confirmEnrolment] in the pending sign-in the
+/// interim token names, which every node shares, so any node can finish what
+/// another started. Nothing is written to the [Tom2FAEnrolmentStore] until
+/// confirmation succeeds.
 class Tom2FAEnrolmentOffer {
   /// The mechanism key this offer is for — the same value
   /// [Tom2FARegistry.lookup] resolves.
@@ -185,8 +185,8 @@ class Tom2FAEnrolmentOffer {
   /// code.
   final Map<String, Object?> clientData;
 
-  /// The mechanism's server-only enrolment payload; carried in the interim
-  /// token's encrypted section and handed back to
+  /// The mechanism's server-only enrolment payload; kept in the pending
+  /// sign-in on the server, never in a token, and handed back to
   /// [Tom2FAEnrolmentSupport.confirmEnrolment].
   final Map<String, Object?> enrolmentData;
 
@@ -195,7 +195,7 @@ class Tom2FAEnrolmentOffer {
 
   /// How long the offer stays confirmable.
   ///
-  /// Bounded, not open-ended: an unconfirmed secret sitting in a token forever
+  /// Bounded, not open-ended: an unconfirmed secret kept forever
   /// is a credential nobody is watching, and the user who abandoned the setup
   /// has no way to revoke it.
   final Duration validity;
@@ -210,11 +210,11 @@ class Tom2FAEnrolmentOffer {
     this.validity = const Duration(minutes: 10),
   });
 
-  /// The offer as a JSON-safe map, for [Tom2FAEnrolmentClaims.offerData].
+  /// The offer as a JSON-safe map, as the pending sign-in keeps it.
   ///
-  /// Whole, including [enrolmentData]: the claim it goes into is the encrypted
-  /// one, and an offer that round-tripped without its server section could not
-  /// be confirmed by the instance that received it.
+  /// Whole, including [enrolmentData]: the pending sign-in lives on the
+  /// server, and an offer that round-tripped without its server section could
+  /// not be confirmed by the node that receives the confirmation.
   Map<String, Object?> toClaim() => {
     _claimType: type,
     _claimHint: hint,
@@ -227,10 +227,10 @@ class Tom2FAEnrolmentOffer {
   /// Reads back what [toClaim] wrote, or `null` when [claim] is not a
   /// well-formed offer.
   ///
-  /// Nullable rather than throwing because the input is a decoded token: a
-  /// truncated, tampered-with or older-release claim is an ordinary thing to
-  /// meet, and the caller's response to all three is the same — refuse the
-  /// confirmation. Fields other than the type fall back to their defaults, so
+  /// Nullable rather than throwing because the input is a stored record that
+  /// another release may have written: a truncated or older claim is an
+  /// ordinary thing to meet, and the caller's response is the same — refuse
+  /// the confirmation. Fields other than the type fall back to their defaults, so
   /// an offer written before a field existed still confirms.
   static Tom2FAEnrolmentOffer? fromClaim(Object? claim) {
     if (claim is! Map) return null;
@@ -269,7 +269,8 @@ class Tom2FAEnrolmentOffer {
       'Tom2FAEnrolmentOffer($type${hint.isEmpty ? '' : ' "$hint"'})';
 }
 
-/// An enrolment in flight, as carried by an interim login token.
+/// An enrolment in flight: what the pending sign-in holds and the interim
+/// login token announces.
 ///
 /// The counterpart of [Tom2FAChallenge] for the *other* thing a login can owe.
 /// Where a challenge says "answer this", a state says "you have no factor yet;
@@ -338,9 +339,9 @@ class Tom2FAEnrolmentState {
   /// and the safe reading of a window that was never opened is that no instant
   /// is inside it.
   ///
-  /// [fromClaims] rejects such a token outright rather than relying on this, so
-  /// in practice a begun state always has a deadline. This is the backstop for
-  /// the paths that construct one directly.
+  /// The server builds a begun state from its pending sign-in, whose offer
+  /// always carries its deadline; this is the backstop for the paths that
+  /// construct one directly.
   bool isExpired([DateTime? now]) {
     final deadline = expiresAt;
     if (deadline == null) return hasOffer;
@@ -406,99 +407,35 @@ class Tom2FAEnrolmentState {
     });
   }
 
-  /// The token's **encrypted** claims for this state, or `null` in the offered
-  /// shape.
+  /// Reads the choosing state a token's public [payload] announces, or returns
+  /// `null` when the token carries no enrolment.
   ///
-  /// The whole offer, secret section included — which is precisely why it goes
-  /// in the encrypted half: the confirmation must be checked against material
-  /// the client could not have edited on the way past.
-  Map<String, Object?>? get secretClaims => offer == null
-      ? null
-      : {Tom2FAEnrolmentClaims.offerData: offer!.toClaim()};
-
-  /// Reads a state back from a token's public [payload] and its decrypted
-  /// [secretData], or returns `null` when the token carries no enrolment.
+  /// Only the public half: the offer and its window are the pending sign-in's
+  /// (`TomPendingSignIn`), which the server reads by the id the token names,
+  /// and never travel in a token. So this answers the *offered* shape — the
+  /// types, whether the user may skip, whether a skip spends the grace — which
+  /// is what a client draws its panel from.
   ///
   /// Defensive throughout, for the reason [Tom2FAChallenge.fromClaims] is: the
-  /// input arrived from outside the process. A payload that claims a pending
-  /// enrolment but carries an unreadable offer yields the *offered* shape rather
-  /// than a half-built confirmation — the user is asked to choose again, which
-  /// is the only safe reading.
-  ///
-  /// An unreadable **expiry** on a *begun* enrolment is the one thing this
-  /// method refuses outright, with `login.error.2fa.enrolment-offer-invalid`.
-  /// Degrading it the way an unreadable offer degrades is not available: the
-  /// offer travels in the token's encrypted half and so is authentic, while the
-  /// deadline travels in the public payload, which nothing on the bearer path
-  /// verifies. Reading a missing deadline as "no deadline" would therefore let
-  /// a client delete one claim and hold a confirmable secret indefinitely, and
-  /// inventing one from the offer's own validity would let it renew the window
-  /// on every request. Refusing costs an honest user a restarted enrolment;
-  /// the alternatives cost a credential nobody is watching.
-  ///
-  /// Every boolean claim is read with [Tom2FAClaims.isTrue], the same rule the
-  /// kernel's [Tom2FAPendingEnrolment.fromClaims] applies. The two decode the
-  /// *same claims from the same token* — one to drive the UI, one to authorise
-  /// the enrolment passes — so a disagreement about what `skippable` means
-  /// would show up as a skip button that the server then refuses. They agree on
-  /// the deadline too, by the same argument and with the same effect: the
-  /// kernel returns `null` (it has no error channel and only has to decline to
-  /// render a panel), this one throws (it must fail the pass).
-  ///
-  /// Throws [TomLoginException] with `login.error.2fa.enrolment-offer-invalid`
-  /// when a begun enrolment's expiry claim is absent or is not a parsable
-  /// instant.
-  static Tom2FAEnrolmentState? fromClaims(
-    Map<String, dynamic>? payload, [
-    Map<String, dynamic>? secretData,
-  ]) {
+  /// input arrived from outside the process. Every boolean claim is read with
+  /// [Tom2FAClaims.isTrue], the same rule the kernel's
+  /// [Tom2FAPendingEnrolment.fromClaims] applies; the two decode the *same
+  /// claims from the same token*, so a disagreement about what `skippable`
+  /// means would show up as a skip button the server then refuses.
+  static Tom2FAEnrolmentState? fromClaims(Map<String, dynamic>? payload) {
     if (payload == null) return null;
     if (!Tom2FAClaims.isTrue(payload[Tom2FAEnrolmentClaims.pendingEnrolment])) {
       return null;
     }
-
     final offeredRaw = payload[Tom2FAEnrolmentClaims.offeredTypes];
-    final offeredTypes = offeredRaw is List
-        ? offeredRaw.whereType<String>().toList()
-        : const <String>[];
-    final skippable = Tom2FAClaims.isTrue(
-      payload[Tom2FAEnrolmentClaims.skippable],
-    );
-    final skipSpendsGrace = Tom2FAClaims.isTrue(
-      payload[Tom2FAEnrolmentClaims.skipSpendsGrace],
-    );
-
-    final offer = Tom2FAEnrolmentOffer.fromClaim(
-      secretData?[Tom2FAEnrolmentClaims.offerData],
-    );
-    if (offer == null) {
-      return Tom2FAEnrolmentState(
-        offeredTypes: offeredTypes,
-        skippable: skippable,
-        skipSpendsGrace: skipSpendsGrace,
-      );
-    }
-
-    final expiresAtRaw = payload[Tom2FAEnrolmentClaims.expiresAt];
-    final expiresAt = expiresAtRaw is String
-        ? DateTime.tryParse(expiresAtRaw)
-        : null;
-    if (expiresAt == null) {
-      throw TomLoginException(
-        'login.error.2fa.enrolment-offer-invalid',
-        'The pending enrolment carries no usable expiry',
-        reason: TomLoginFailure.secondFactorInvalid,
-      );
-    }
-
-    final attempt = payload[Tom2FAEnrolmentClaims.attempt];
     return Tom2FAEnrolmentState(
-      offeredTypes: offeredTypes,
-      skippable: skippable,
-      skipSpendsGrace: skipSpendsGrace,
-      offer: offer,
-      expiresAt: expiresAt,
-      attempt: attempt is int ? attempt : 0,
+      offeredTypes: offeredRaw is List
+          ? offeredRaw.whereType<String>().toList()
+          : const <String>[],
+      skippable: Tom2FAClaims.isTrue(payload[Tom2FAEnrolmentClaims.skippable]),
+      skipSpendsGrace: Tom2FAClaims.isTrue(
+        payload[Tom2FAEnrolmentClaims.skipSpendsGrace],
+      ),
     );
   }
 

@@ -43,6 +43,14 @@ they are held to.
   - [Tom2FAAttemptStore](#tom2faattemptstore)
   - [Tom2FAMemoryAttemptStore](#tom2famemoryattemptstore)
   - [TomSqlTwoFactorAttemptStore](#tomsqltwofactorattemptstore)
+  - [TomPendingStep](#tompendingstep)
+  - [TomPendingSignIn](#tompendingsignin)
+  - [TomPendingSignInStore](#tompendingsigninstore)
+  - [TomMemoryPendingSignInStore](#tommemorypendingsigninstore)
+  - [TomSqlPendingSignInStore](#tomsqlpendingsigninstore)
+  - [TomPendingSignInRow](#tompendingsigninrow)
+  - [TomPendingSignIns](#tompendingsignins)
+  - [TomSourceSecondFactors](#tomsourcesecondfactors)
   - [TomTotpStepStore](#tomtotpstepstore)
   - [TomMemoryTotpStepStore](#tommemorytotpstepstore)
   - [TomSqlTotpStepStore](#tomsqltotpstepstore)
@@ -344,6 +352,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/sql_authentication_stores.dart`,
 `lib/src/tomserver/authentication/two_factor_totp_steps_sql.dart`,
 `lib/src/tomserver/authentication/two_factor_attempts_sql.dart`,
+`lib/src/tomserver/authentication/pending_sign_in.dart`,
+`lib/src/tomserver/authentication/pending_sign_in_sql.dart`,
 `lib/src/tomserver/authentication/two_factor_send_limit_sql.dart`,
 `lib/src/tomserver/authentication/workload_replay_guard_sql.dart`,
 `lib/src/tomserver/authentication/key_signed_requests.dart`,
@@ -704,6 +714,16 @@ TomWebAuthnSoftwareAuthenticator    (test double)
 Tom2FAAttemptStore  (abstract)
     ├── Tom2FAMemoryAttemptStore     (implements, per-process, the default)
     └── TomSqlTwoFactorAttemptStore  (implements, over tom_two_factor_attempt)
+
+TomPendingSignInStore  (abstract interface)
+    ├── TomMemoryPendingSignInStore  (implements, per-process, the default)
+    └── TomSqlPendingSignInStore     (implements, over tom_pending_sign_in;
+                                      also TomTenantData)
+
+TomPendingSignIn        (value) — TomPendingStep (enum)
+TomPendingSignInRow     (@tomReflector, @TomDbTable row type)
+TomPendingSignIns       (abstract final: claim, window, ids)
+TomSourceSecondFactors  (abstract interface, a bean)
 
 Tom2FASendLimiter  (abstract)
     ├── Tom2FAMemorySendLimiter      (implements, per-process, the default)
@@ -1525,23 +1545,21 @@ Tom2FAEnrolmentState({
 | `skippable` | `bool` | Whether the offer may be declined. Server-signed, so a client that decides for itself that it may decline achieves nothing. |
 | `skipSpendsGrace` | `bool` | Whether declining costs a grace login — true for a `required` decision softened by grace, false for an `optional` one. |
 | `offer` | `Tom2FAEnrolmentOffer?` | The chosen mechanism's offer, or `null` while the user is still choosing. |
-| `expiresAt` | `DateTime?` | When the offer stops being confirmable. Null only while the user is still choosing: a begun offer always has one, because the claim is the sole bound on a generated secret that lives in a token and nowhere else. |
+| `expiresAt` | `DateTime?` | When the offer stops being confirmable. Null only while the user is still choosing; the server builds a begun state from its pending sign-in, whose offer always carries its deadline. |
 | `attempt` | `int` | How many confirmations have been spent. |
 | `hasOffer` | `bool` | Whether a mechanism has been chosen — the two states a client renders differently. |
 | `attemptsRemaining` | `int` | `offer.attemptsAllowed - attempt`, floored at zero. |
 | `isExhausted` | `bool` | Whether an offer exists and has no attempts left. |
-| `secretClaims` | `Map<String, Object?>?` | *(getter)* The claims this state contributes to the token's **encrypted** section, or `null` in the offered shape. The whole offer goes in, secret included, so that the confirmation is checked against material the client could not have edited on the way past. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `isExpired` | `bool isExpired([DateTime? now])` | Whether the offer has lapsed. False in the offered shape, which has no window to close; true for a *begun* state that somehow has no deadline, since a window that was never opened contains no instant. `fromClaims` refuses such a token outright, so this is the backstop for a directly constructed state. |
+| `isExpired` | `bool isExpired([DateTime? now])` | Whether the offer has lapsed. False in the offered shape, which has no window to close; true for a *begun* state that somehow has no deadline, since a window that was never opened contains no instant. This is the backstop for a directly constructed state. |
 | `withOffer` | `Tom2FAEnrolmentState withOffer(Tom2FAEnrolmentOffer chosen, {DateTime? now})` | The state after a mechanism is chosen. Restarts the attempt counter — the attempts belong to the offer, so choosing a different mechanism starts a fresh budget. |
 | `withConsumedAttempt` | `Tom2FAEnrolmentState withConsumedAttempt()` | The state after one confirmation has been spent. |
 | `toClaims` | `Map<String, Object?> toClaims()` | The public half, for the interim token's claims. |
-| `secretClaims` | `Map<String, Object?>?` | The encrypted half — the offer's `enrolmentData` — or `null` when nothing has been chosen. |
-| `fromClaims` | `static Tom2FAEnrolmentState? fromClaims(Map<String, dynamic>? payload, [Map<String, dynamic>? secretData])` | Reads a pending enrolment back out of a token, or `null` when it carries none. An offer that cannot be decrypted degrades to the *offered* shape rather than throwing, so an undecryptable token sends the user back to the choice instead of failing the login. Every boolean claim is read with `Tom2FAClaims.isTrue` (either wire encoding), the same rule the kernel's `Tom2FAPendingEnrolment.fromClaims` applies — the two decode the same token, one to render the UI and one to authorise the enrolment passes, so they must not disagree about what `skippable` says. An unreadable **expiry** on a begun offer is the one input it refuses outright, throwing `TomLoginException('login.error.2fa.enrolment-offer-invalid')`: the offer travels encrypted and so is authentic, while its deadline travels in the public payload, and reading a missing deadline as *no deadline* would leave a generated secret confirmable for as long as somebody keeps the token. The kernel twin declines the same payload by returning `null` — it renders a panel rather than authorising a pass, so it has no error to raise. |
+| `fromClaims` | `static Tom2FAEnrolmentState? fromClaims(Map<String, dynamic>? payload)` | Reads the *offered* shape a token's public claims announce — the types, `skippable`, `skipSpendsGrace` — or `null` when it carries no enrolment. The offer and its window are the pending sign-in's and never travel in a token. Every boolean claim is read with `Tom2FAClaims.isTrue` (either wire encoding), the same rule the kernel's `Tom2FAPendingEnrolment.fromClaims` applies, so the two do not disagree about what `skippable` says. |
 
 ### Tom2FAAttempt
 
@@ -1680,6 +1698,203 @@ TomSqlTwoFactorAttemptStore(
 | `spend` | `Future<bool> spend(Tom2FAAttempt attempt)` | *(override)* `true` for the one answer that recorded the fingerprint, or took over a lapsed record. |
 | `expire` | `Future<int> expire()` | Deletes the records whose challenge lapsed; answers how many. |
 | `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
+### TomPendingStep
+
+Which step a pending sign-in waits for.
+
+| Value | Meaning |
+| --- | --- |
+| `challenge` | A second-factor challenge, at a sign-in or a step-up. |
+| `enrolment` | The enrolment of a second factor, before the session opens. |
+
+- `static TomPendingStep? tryParse(String? name)` — the step named `name`, or `null`.
+
+### TomPendingSignIn
+
+One pending sign-in: the state a local sign-in keeps on the server between the
+accepted password and the opened session. The interim token names it
+(`TomPendingSignIns.idClaim`); every node reads it from the installed
+`TomPendingSignInStore`. A value: `copyWith` makes the next state, and a store
+answers what it stored with `version` advanced. `toString` names it without its
+material.
+
+#### Constructors
+
+```dart
+TomPendingSignIn({
+  required String id,
+  required String? tenant,
+  required String username,
+  required TomPendingStep step,
+  required DateTime createdAt,
+  required DateTime expiresAt,
+  int version = 0,
+  int attempts = 0,
+  int attemptsAllowed = 0,
+  String? challengeType,
+  Map<String, Object?> verificationData = const {},
+  List<String> offeredTypes = const [],
+  bool skippable = false,
+  bool skipSpendsGrace = false,
+  Tom2FAEnrolmentOffer? offer,
+  DateTime? offerExpiresAt,
+  String? stepUpSession,
+  TomSessionKind sessionKind = TomSessionKind.interactive,
+  bool phishingResistant = false,
+  bool callouts = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The record's id, which the interim token names: 32 random bytes, base64url. |
+| `tenant` | `String?` | The tenant the sign-in is in; a record is found only in its own. |
+| `username` | `String` | The account signing in. |
+| `step` | `TomPendingStep` | What it waits for. |
+| `createdAt` / `expiresAt` | `DateTime` | When it began and lapses (UTC): the challenge's validity, or the enrolment window. |
+| `version` | `int` | The compare-and-swap version a store advances on every update. |
+| `attempts` / `attemptsAllowed` | `int` | The answers spent and allowed, of the challenge or of the begun offer. |
+| `challengeType` | `String?` | The challenged mechanism. |
+| `verificationData` | `Map<String, Object?>` | What the mechanism needs to check the answer — for a sent code its salt and hash, never the code. |
+| `offeredTypes` / `skippable` / `skipSpendsGrace` | `List<String>` / `bool` / `bool` | The pending enrolment's choice. |
+| `offer` / `offerExpiresAt` | `Tom2FAEnrolmentOffer?` / `DateTime?` | The begun offer, whole (its `enrolmentData` included), and its deadline: the offer's validity or the window's end, whichever comes first. |
+| `stepUpSession` | `String?` | The session a step-up's challenge steps up. |
+| `sessionKind` / `phishingResistant` / `callouts` | `TomSessionKind` / `bool` / `bool` | What the sign-in decided before the factor: the session's kind, a phishing-resistant requirement, whether callouts run. |
+| `attemptsLeft` | `int` | *(getter)* `attemptsAllowed - attempts`, never negative. |
+| `isExhausted` | `bool` | *(getter)* Whether every attempt was spent. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `isExpired` | `bool isExpired([DateTime? now])` | Whether it lapsed as of `now` (default: the clock's time). |
+| `copyWith` | `TomPendingSignIn copyWith({int? version, int? attempts, int? attemptsAllowed, Tom2FAEnrolmentOffer? offer, DateTime? offerExpiresAt})` | A copy with the fields given. |
+| `toData` | `Map<String, Object?> toData()` | The details a store keeps as one JSON object: everything but the id, tenant, user, step, instants, version and attempts. |
+| `fromParts` | `static TomPendingSignIn fromParts({required String id, required String? tenant, required String username, required TomPendingStep step, required DateTime createdAt, required DateTime expiresAt, required int version, required int attempts, required Map<String, Object?> data})` | A record from its stored parts, `data` as `toData` wrote it. |
+
+### TomPendingSignInStore
+
+Where pending sign-ins are kept. Every call names the tenant; a record is found
+only in its own.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `insert` | `Future<void> insert(TomPendingSignIn record)` | Stores a new record. |
+| `read` | `Future<TomPendingSignIn?> read(String? tenant, String id)` | The record — also when it lapsed, so the caller can say so — or `null`: never stored, taken, or swept. |
+| `update` | `Future<TomPendingSignIn?> update(TomPendingSignIn record)` | A compare-and-swap: replaces the stored record when it still has `record.version`; answers the stored record with its version advanced, or `null` when it changed in between or is gone. |
+| `take` | `Future<bool> take(String? tenant, String id)` | Removes the record; `true` for the one call that removed it. |
+| `purgeExpired` | `Future<int> purgeExpired(DateTime before)` | Removes the records lapsed before `before`; answers how many. |
+| `resolve` | `static TomPendingSignInStore resolve()` | The installed bean, or `TomMemoryPendingSignInStore.shared`. |
+
+### TomMemoryPendingSignInStore
+
+The store of one process: a map keyed by tenant and id, swept of records lapsed
+longer than `TomPendingSignIns.sweepAfter` as it is written. Correct for one
+node; a cluster installs `TomSqlPendingSignInStore`.
+
+- **Implements:** `TomPendingSignInStore`
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `shared` | `static final TomMemoryPendingSignInStore shared` | The process-wide default. |
+| `size` | `int get size` | How many records it holds. |
+| `clear` | `void clear()` | Drops every record. Test support. |
+
+### TomSqlPendingSignInStore
+
+The shared store: one row per pending sign-in in the system table
+`tom_pending_sign_in`, whose rows record their tenant. `update` is one `UPDATE`
+conditional on the version, so two nodes cannot both spend the last attempt;
+`take` is one `DELETE`. Every hundredth write sweeps the records lapsed longer
+than `TomPendingSignIns.sweepAfter`; a purged tenant's records go with it.
+
+- **Implements:** `TomPendingSignInStore`, `TomTenantData`
+
+#### Constructors
+
+```dart
+TomSqlPendingSignInStore(
+  TomDataSource datasource, {
+  String table = defaultPendingSignInTable,
+  bool createSchema = true,
+})
+
+factory TomSqlPendingSignInStore.named(
+  String datasourceName, {
+  String table = defaultPendingSignInTable,
+  bool createSchema = true,
+})
+```
+
+`named` throws `pending_sign_in.store.unknown_datasource` for a data source
+that is not registered.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `datasource` | `TomDataSource` | The data source the records live in — its system data source (final). |
+| `table` | `String` | The table's name (final). |
+| `createSchema` | `bool` | Whether the store creates its table on first use (final). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `ensureSchema` | `Future<void> ensureSchema()` | Creates the table when `createSchema` asks for it; once per store. |
+| `purgeTenant` | `Future<int> purgeTenant(String tenant)` | *(override)* Deletes the tenant's records. |
+| `deleteAll` | `Future<void> deleteAll()` | Deletes every row. Test support. |
+
+The `TomPendingSignInStore` methods as declared there.
+
+### TomPendingSignInRow
+
+One `tom_pending_sign_in` row, as the store reads it back — reflected,
+`@TomDbTable`-mapped, and internal to the store. The instants are the stored
+text, converted with `parseSqlInstant`.
+
+#### Properties
+
+| Property | Type | Column | Description |
+| --- | --- | --- | --- |
+| `id` | `String` | `id` | The record's id. |
+| `tenant` | `String` | `tenant` | The tenant, or `''`. |
+| `username` | `String` | `username` | The account. |
+| `step` | `String` | `step` | `TomPendingStep.name`. |
+| `attempts` | `int` | `attempts` | The attempts spent. |
+| `version` | `int` | `version` | The compare-and-swap version. |
+| `data` | `String` | `data` | The details, a JSON object (`TomPendingSignIn.toData`). |
+| `createdAt` | `String` | `created_at` | When it began, as the stored text. |
+| `expiresAt` | `String` | `expires_at` | When it lapses, as the stored text. |
+
+### TomPendingSignIns
+
+The settings and helpers of pending sign-ins.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `idClaim` | `static const String idClaim = 'pending_sign_in'` | The public claim of an interim token that names its pending sign-in. |
+| `enrolmentWindow` | `static Duration enrolmentWindow` | How long an enrolment inside a pending sign-in may take, from the accepted password to the confirmed factor. Default 15 minutes. |
+| `sweepAfter` | `static const Duration sweepAfter` | How long a lapsed record is kept before a sweep removes it, so a late answer is told it lapsed. 10 minutes. |
+| `newId` | `static String newId()` | A new record id: 32 random bytes, base64url. |
+
+### TomSourceSecondFactors
+
+The hook answering the second factors an imported user's source required of
+them (Tom UAM's `User.sourceSecondFactors`), installed as a bean. A non-empty
+answer makes an enrolment required inside the pending sign-in — offering those
+mechanisms first — whatever the settings require, when the user holds no usable
+factor.
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `secondFactorsOf` | `Future<List<String>> secondFactorsOf(TomPrincipal principal)` | The mechanisms `principal`'s source required; empty for none. |
+| `resolve` | `static TomSourceSecondFactors? resolve()` | The installed bean, or `null`. |
 
 ### TomTotpStepStore
 
@@ -9805,6 +10020,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `defaultTotpStepTable` | `String` | `'tom_totp_step'` — the TOTP step table's default name |
 | `defaultTwoFactorAttemptTable` | `String` | `'tom_two_factor_attempt'` — the attempt table's default name |
 | `defaultTwoFactorSendTable` | `String` | `'tom_two_factor_send'` — the send table's default name |
+| `defaultPendingSignInTable` | `String` | `'tom_pending_sign_in'` — the pending sign-in table's default name. In `authentication/pending_sign_in_sql.dart`. |
 | `defaultWorkloadProofTable` | `String` | `'tom_workload_proof'` — the spent-proof table's default name |
 | `defaultProtocolStateTable` | `String` | `'tom_protocol_state'` — the one-time protocol state table's default name. In `authentication/protocol_state.dart`. |
 | `protocolStateTable(String table)` | `TomFrameworkTable` | The one-time protocol state table's declaration, a **tenant** table — `tenant` (`VARCHAR(32)`), `kind` (`VARCHAR(32)`), `state_key` (`VARCHAR(64)`), primary key the three; `payload` (`TEXT`), `not_after` (`DATETIME(6)`), keyed. Left out of tenant backups. |
@@ -9819,6 +10035,8 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `totpStepTable(String table)` | `TomFrameworkTable` | The TOTP step table's declaration — `account` (`VARCHAR(191)`, primary key), `step` (`BIGINT`), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `twoFactorAttemptTable(String table)` | `TomFrameworkTable` | The attempt table's declaration — `fingerprint` (`VARCHAR(64)`, primary key), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `twoFactorSendTable(String table)` | `TomFrameworkTable` | The send table's declaration — `run_key` (`VARCHAR(64)`, primary key), `sends` (`INT`), `last_sent` and `not_after` (`DATETIME(6)`), `revision` (`BIGINT`) and a key on `not_after`; a system table |
+| `pendingSignInTable(String table)` | `TomFrameworkTable` | The pending sign-in table's declaration, a system table — `id` (`VARCHAR(64)`, primary key), `tenant` (`VARCHAR(32)`), `username` (`VARCHAR(255)`), `step` (`VARCHAR(16)`), `attempts` (`INT`), `version` (`BIGINT`), `data` (`TEXT`), `created_at` and `expires_at` (`DATETIME(6)`) and a key on `expires_at` |
+| `pendingSignInTableDdl(String table)` | `String` | The `CREATE TABLE` of the table, for a deployment that applies DDL by hand |
 | `workloadProofTable(String table)` | `TomFrameworkTable` | The spent-proof table's declaration — `proof_id` (`VARCHAR(191)`, primary key), `not_after` (`DATETIME(6)`) and a key on `not_after`; a system table |
 | `oauthStateTable(String table)` | `TomFrameworkTable` | The table's single column declaration; everything else — the DDL, the `SELECT` column lists, the `INSERT` — is derived from it |
 | `oauthStateTableDdl(String table)` | `String` | That declaration rendered as `CREATE TABLE IF NOT EXISTS`, for a start-up sequence that provisions without the store |

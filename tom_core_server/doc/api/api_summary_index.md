@@ -254,6 +254,12 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `Tom2FAMemoryAttemptStore` | class | The default attempt store — a map in this process. |
 | `TomSqlTwoFactorAttemptStore` | class | The answered interim tokens in `tom_two_factor_attempt`, shared by every node. |
 | `twoFactorAttemptTable` · `defaultTwoFactorAttemptTable` | function / constant | The `tom_two_factor_attempt` declaration and its default name. |
+| `TomPendingSignIn` · `TomPendingStep` | class / enum | A local sign-in's state while a second factor is answered or enrolled, shared across nodes; its step. |
+| `TomPendingSignInStore` · `TomMemoryPendingSignInStore` | abstract interface class / class | Where pending sign-ins live; the per-process default. |
+| `TomSqlPendingSignInStore` · `TomPendingSignInRow` | class | The pending sign-ins in `tom_pending_sign_in`, shared by every node; its row. |
+| `pendingSignInTable` · `pendingSignInTableDdl` · `defaultPendingSignInTable` | function / function / constant | The `tom_pending_sign_in` declaration, its DDL and its default name. |
+| `TomPendingSignIns` | abstract final class | The token claim naming a pending sign-in, the enrolment window, record ids. |
+| `TomSourceSecondFactors` | abstract interface class | The second factors an imported user's source required. |
 | `TomSqlWorkloadReplayGuard` | class | The single-use workload proofs already accepted, in `tom_workload_proof`, shared by every node. |
 | `TomWorkloadReplayGuards` | abstract final class | Resolves the installed `TomWorkloadReplayGuard`, else one per process. |
 | `workloadProofTable` · `defaultWorkloadProofTable` | function / constant | The `tom_workload_proof` declaration and its default name. |
@@ -1531,6 +1537,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `defaultMerkleLeafTable` | Audit |
 | `defaultNodeFailureSlack` | Scheduling |
 | `defaultOAuthStateTable` | Authentication |
+| `defaultPendingSignInTable` | Authentication |
 | `defaultQuorumProposalTable` | Authorization |
 | `defaultRateLimitTable` | Rate Limiting |
 | `defaultSagaTable` | Transactions |
@@ -1617,6 +1624,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `parseSqlDate` | Datasources |
 | `parseSqlInstant` | Datasources |
 | `parseSqlTimeOfDay` | Datasources |
+| `pendingSignInTable` | Authentication |
+| `pendingSignInTableDdl` | Authentication |
 | `PostgresConnectionLostException` | Datasources |
 | `PostgresDatasource` | Datasources |
 | `PostgresDatasourceException` | Datasources |
@@ -2203,6 +2212,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryOidcClientRegistry` | Authentication |
 | `TomMemoryOidcConsentStore` | Authentication |
 | `TomMemoryPasskeyChallengeStore` | Authentication |
+| `TomMemoryPendingSignInStore` | Authentication |
 | `TomMemoryProtocolStateStore` | Authentication |
 | `TomMemoryQuorumStore` | Authorization |
 | `TomMemoryRateLimiter` | Rate Limiting |
@@ -2354,6 +2364,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPasskeySignIn` | Authentication |
 | `TomPasswordPepperConfiguration` | Authentication |
 | `TomPdfRenderer` | Export |
+| `TomPendingSignIn` | Authentication |
+| `TomPendingSignInRow` | Authentication |
+| `TomPendingSignIns` | Authentication |
+| `TomPendingSignInStore` | Authentication |
+| `TomPendingStep` | Authentication |
 | `TomPermanentDeliveryException` | Messaging |
 | `TomPersistent2FAEnrolmentStore` | Authentication |
 | `TomPersistentExternalIdentityStore` | Authentication |
@@ -2633,6 +2648,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSoftDelete` | Object Persistence |
 | `TomSortDirection` | Object Persistence |
 | `TomSortField` | Object Persistence |
+| `TomSourceSecondFactors` | Authentication |
 | `TomSqlAddressBlockStore` | Rate Limiting |
 | `TomSqlApiKeyStore` | Authentication |
 | `TomSqlApplicationEncryptionKeys` | Authentication |
@@ -2672,6 +2688,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSqlOAuthStateStore` | Authentication |
 | `tomSqlOwnsBranch` | Datasources |
 | `TomSqlPasskeyChallengeStore` | Authentication |
+| `TomSqlPendingSignInStore` | Authentication |
 | `TomSqlPreparedStatement` | Datasources |
 | `TomSqlProtocolStateStore` | Authentication |
 | `TomSqlQuorumStore` | Authorization |

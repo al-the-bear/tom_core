@@ -21,8 +21,8 @@
 ///
 /// - [Tom2FAChallengeSpec.clientData] — travels in the interim token's *public*
 ///   claims, for the mechanism's own client-side UI;
-/// - [Tom2FAChallengeSpec.verificationData] — travels in the *encrypted*
-///   section, for the adaptor's own use on pass 2.
+/// - [Tom2FAChallengeSpec.verificationData] — kept in the pending sign-in on
+///   the server (`TomPendingSignIn`), for the adaptor's own use on pass 2.
 ///
 /// Neither is interpreted by the framework. Expiry, the attempt counter and the
 /// dispatch are generic and handled once, in [TomAuthenticationServer], which
@@ -151,8 +151,9 @@ class Tom2FAChallengeSpec {
   /// public claims and interpreted only by the mechanism's own client code.
   final Map<String, Object?> clientData;
 
-  /// The mechanism's server-only payload; carried in the interim token's
-  /// encrypted section and handed back to [Tom2FAService.verifySubmission].
+  /// The mechanism's server-only payload; kept in the pending sign-in on the
+  /// server (never in a token) and handed back to
+  /// [Tom2FAService.verifySubmission].
   ///
   /// Leave empty when the adaptor can re-derive what it needs at verification
   /// time — that is strictly safer, since nothing secret then travels at all.
@@ -179,8 +180,8 @@ class Tom2FASubmission {
   /// What the user submitted (the typed code, the signed assertion, …).
   final String submitted;
 
-  /// The [Tom2FAChallengeSpec.verificationData] recovered from the interim
-  /// token's encrypted section; empty when the adaptor stored none.
+  /// The [Tom2FAChallengeSpec.verificationData] read from the pending sign-in;
+  /// empty when the adaptor stored none.
   final Map<String, Object?> verificationData;
 
   /// The challenge being answered, with this attempt already counted — so
@@ -793,7 +794,7 @@ class TomTotp2FAService implements Tom2FAService, Tom2FAEnrolmentSupport {
         'digits': globalSettingDigits,
         'periodSeconds': globalSettingPeriod.inSeconds,
       },
-      // The server's own copy, in the encrypted section. The confirmation
+      // The server's own copy, kept in the pending sign-in. The confirmation
       // derives the expected code from *this* one and never from the client
       // data, which travels in public claims: a confirmation that trusted the
       // public copy could be told to accept a secret the client chose.

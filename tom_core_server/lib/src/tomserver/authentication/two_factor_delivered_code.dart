@@ -8,16 +8,18 @@
 /// stores nothing in [Tom2FAChallengeSpec.verificationData] — and that map is
 /// the contract's central design decision. It is the reason a challenge is split
 /// in two: [Tom2FAChallengeSpec.clientData] travels in the interim token's
-/// *public* claims, [Tom2FAChallengeSpec.verificationData] in its *encrypted*
-/// section, so an adaptor can remember something across the two passes that the
-/// holder of the token must not learn.
+/// *public* claims, [Tom2FAChallengeSpec.verificationData] stays in the pending
+/// sign-in on the server that every node shares, so an adaptor can remember
+/// something across the two passes that the holder of the token must not learn.
 ///
 /// A delivered code is precisely that shape, and the first mechanism here to
 /// need it. The server generates the code, sends it away, and must recognise it
 /// again on pass 2 — while the client, which carries the interim token from one
-/// pass to the other, must not be able to read the answer out of what it is
-/// carrying. So [verificationData] holds a **salted hash** of the code and never
-/// the code itself, and pass 2 re-hashes the submission and compares.
+/// pass to the other, must not be able to learn the answer. So
+/// [verificationData] holds a **salted hash** of the code and never the code
+/// itself, pass 2 re-hashes the submission and compares, and the accepted
+/// answer takes the pending sign-in, so the code is used once; it lapses with
+/// the challenge's validity.
 ///
 /// ## What the two channels share, and what they do not
 ///
@@ -288,7 +290,7 @@ abstract class TomDeliveredCode2FAService<S extends Object>
       hint: masked,
       clientData: {maskedDestinationKey: masked, digitsKey: codeDigits},
       // The one thing the client must not be able to read, in the one place it
-      // cannot: the encrypted section of the interim token.
+      // cannot: the pending sign-in on the server.
       verificationData: sealCode(code),
       attemptsAllowed: attemptsAllowed,
       validity: challengeValidity,
@@ -382,7 +384,7 @@ abstract class TomDeliveredCode2FAService<S extends Object>
       type: type,
       hint: masked,
       clientData: {maskedDestinationKey: masked, digitsKey: codeDigits},
-      // The destination travels in the encrypted section beside the sealed code.
+      // The destination is kept in the pending sign-in beside the sealed code.
       // Confirmation stores *this* copy, so a client cannot answer an offer for
       // one address and have a different address recorded as proven.
       enrolmentData: {...sealCode(code), destinationKey: destination},
@@ -579,14 +581,13 @@ abstract class TomDeliveredCode2FAService<S extends Object>
     return buffer.toString();
   }
 
-  /// [code] reduced to a salt and a hash — the only form of it that may travel.
+  /// [code] reduced to a salt and a hash — the only form of it that is kept.
   ///
   /// The map is what goes into [Tom2FAChallengeSpec.verificationData] and
-  /// [Tom2FAEnrolmentOffer.enrolmentData]. Both are carried in an *encrypted*
-  /// token section, so the hash is defence in depth rather than the only
-  /// defence; it is here because a six-digit code is brute-forceable in
-  /// microseconds by anyone who does obtain the plaintext, and the encryption is
-  /// one key compromise away from being no defence at all.
+  /// [Tom2FAEnrolmentOffer.enrolmentData]. Both are kept in the pending sign-in,
+  /// a table a database backup or a read of the shared store reaches, so the
+  /// code is never written in clear: a six-digit code is brute-forceable in
+  /// microseconds by anyone who obtains the plaintext.
   static Map<String, Object?> sealCode(String code) {
     final salt = RsaKeyHelper.getSecureRandom().nextBytes(saltBytes);
     return {

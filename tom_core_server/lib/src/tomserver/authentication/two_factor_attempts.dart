@@ -1,45 +1,27 @@
-/// The server-side state that turns the two-factor attempt counter into a
-/// bound.
+/// The record of which interim two-factor tokens were already answered.
 ///
-/// ## What the counter in the token cannot do
+/// ## What the pending sign-in already bounds
 ///
-/// Second-pass verification carries its attempt count inside the interim token
-/// and advances it only along the chain of tokens the server hands back. That
-/// makes the pass stateless, which is worth having — no pending-login table, no
-/// row to clean up, no second trip to the user store — and it means the count
-/// bounds a **cooperative** client only.
+/// The wrong-code count of a challenge is the pending sign-in's
+/// (`TomPendingSignIn`): a record every node shares, whose count is spent with
+/// a compare-and-swap before the mechanism is asked, and which the accepted
+/// answer takes. However a client orders its requests, and whichever node
+/// receives them, a challenge admits at most its `attemptsAllowed` answers.
 ///
-/// An uncooperative one replays an earlier token in the chain. That token is
-/// still inside the challenge's validity and still carries its lower count, and
-/// a server holding no record of what it has already answered cannot tell the
-/// replay from the original presentation. So the attacker asks again, and
-/// again, with a fresh allowance each time. What used to bound them was the
-/// challenge's own validity — and a six-digit code inside a five-minute window
-/// admits as many guesses as they can fit requests into five minutes, which is
-/// not a bound on anything.
+/// ## What this store adds
 ///
-/// ## What closes it
+/// Each interim token answered once. A wrong answer mints the next token of
+/// the chain; presenting an earlier token again is a replay, and the store
+/// refuses it with `login.error.2fa.challenge-already-answered` before the
+/// count is touched. The fact it records — *this token has been answered* — is
+/// keyed by the token's fingerprint, so it needs no challenge id and no
+/// per-user counter.
 ///
-/// One fact, recorded once per interim token: *this token has been answered*.
-/// Each token in the chain is then answerable exactly once, and since a wrong
-/// answer is what mints the next token, the whole chain admits exactly
-/// `attemptsAllowed` guesses — however the attacker orders it. That is the hard
-/// per-challenge cap, and it needs no challenge id, no pending-login row and no
-/// per-user counter: the token's own identity is enough.
-///
-/// [Tom2FAAttemptStore] is where that fact goes. It is deliberately a seam
-/// rather than an implementation detail, because *where* the record lives is a
-/// topology question the framework cannot answer: a single process is served by
-/// the in-memory default, a load-balanced cluster needs one the nodes share.
-/// [Tom2FAMemoryAttemptStore] is installed by default and is honest about being
-/// per-process — on three nodes a determined attacker gets three times the
-/// allowance, which is still a bound and still finite, where before there was
-/// none.
-///
-/// A deployment that genuinely wants the old stateless behaviour installs a
-/// store whose [Tom2FAAttemptStore.spend] always answers `true`. That is the
-/// point of a seam: the choice is made by installing something, not by forking
-/// the pass.
+/// [Tom2FAAttemptStore] is a seam: [Tom2FAMemoryAttemptStore] is installed by
+/// default and is per process; a cluster installs `TomSqlTwoFactorAttemptStore`, so
+/// a replay to another node is refused too. A deployment that wants no replay
+/// record installs a store whose [Tom2FAAttemptStore.spend] always answers
+/// `true`; the pending sign-in's count still bounds the guesses.
 library;
 
 import 'dart:convert';

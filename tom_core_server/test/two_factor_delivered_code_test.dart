@@ -1025,12 +1025,20 @@ void main() {
       expect(public, isNot(contains(Tom2FAClaims.verificationData)));
       expect(public.toString(), isNot(contains(code)));
 
-      // And not even in the half only the server can read: what is kept there
-      // is a salted hash, so a leaked interim token still does not yield a
-      // usable code.
+      // Nor in the half only the server can read: the token names the pending
+      // sign-in, and the server keeps there a salted hash — so neither a
+      // leaked interim token nor a read of the pending store yields a usable
+      // code.
       final decrypted = TomClientJwtToken(result.authorizationToken);
-      final verification =
-          decrypted.secretData![Tom2FAClaims.verificationData] as Map;
+      expect(
+        decrypted.secretData ?? const {},
+        isNot(contains(Tom2FAClaims.verificationData)),
+      );
+      final pending = (await TomPendingSignInStore.resolve().read(
+        null,
+        decrypted.payload![TomPendingSignIns.idClaim] as String,
+      ))!;
+      final verification = pending.verificationData;
       expect(
         verification.keys,
         containsAll([

@@ -373,6 +373,12 @@ void main() {
       maps(scimResourceTable(defaultScimResourceTable), [TomScimResourceRow]);
     });
 
+    test('the pending sign-in table', () {
+      maps(pendingSignInTable(defaultPendingSignInTable), [
+        TomPendingSignInRow,
+      ]);
+    });
+
     test('a rename in the descriptor that the mapper did not follow fails', () {
       // The drift the whole exercise exists to catch, staged: the descriptor
       // renames `record` to `payload_json` and the row type still maps
@@ -669,6 +675,33 @@ void main() {
           await _issuing(
             () => store.purgeExpired(DateTime.utc(2026, 7, 28, 12)),
           );
+          await _issuing(() => store.deleteAll());
+        },
+      );
+    });
+
+    test('the pending sign-in store', () async {
+      final datasource = _RecordingDataSource();
+      final store = TomSqlPendingSignInStore(datasource);
+      final at = DateTime.utc(2027, 1, 1, 12);
+      final record = TomPendingSignIn(
+        id: 'p-1',
+        tenant: 'acme',
+        username: 'alice',
+        step: TomPendingStep.challenge,
+        createdAt: at,
+        expiresAt: at.add(const Duration(minutes: 5)),
+      );
+      await audit(
+        datasource,
+        [pendingSignInTable(defaultPendingSignInTable)],
+        () async {
+          await _issuing(() => store.insert(record));
+          await _issuing(() => store.read('acme', 'p-1'));
+          await _issuing(() => store.update(record));
+          await _issuing(() => store.take('acme', 'p-1'));
+          await _issuing(() => store.purgeExpired(at));
+          await _issuing(() => store.purgeTenant('acme'));
           await _issuing(() => store.deleteAll());
         },
       );

@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:tom_core_server/tom_core_server.dart';
+import 'package:tom_core_test_support/tom_core_test_support.dart';
 
 import 'fixtures/reflection_fixture.reflection.dart';
 import 'fixtures/jwt_test_keys.dart';
@@ -2370,13 +2371,17 @@ void main() {
     test('the verification blob is server-only', () async {
       final pass1 = await server.authenticatePass1(_message());
 
-      // Present in the encrypted section...
+      // Kept in the pending sign-in the token names...
       final decrypted = TomClientJwtToken(pass1.authorizationToken);
       expect(
-        decrypted.secretData?[Tom2FAClaims.verificationData],
+        (await _pendingOf(decrypted)).verificationData,
         containsPair('nonce', 'n-1'),
       );
-      // ...and nowhere in the claims a client can read without the private key.
+      // ...and nowhere in the token, not even its encrypted section.
+      expect(
+        decrypted.secretData ?? const {},
+        isNot(contains(Tom2FAClaims.verificationData)),
+      );
       final public = TomClientJwtToken(
         pass1.authorizationToken,
         decrypt: false,
@@ -2477,11 +2482,11 @@ void main() {
         final challenge = Tom2FAChallenge.fromClaims(reissued.payload);
         expect(challenge!.attempt, 1);
         expect(challenge.attemptsRemaining, 2);
-        // Re-issued with its blob intact, so the next attempt is answerable.
-        expect(
-          reissued.secretData?[Tom2FAClaims.verificationData],
-          containsPair('nonce', 'n-1'),
-        );
+        // The same pending sign-in, its attempt spent and its blob intact, so
+        // the next attempt is answerable.
+        final pending = await _pendingOf(reissued);
+        expect(pending.attempts, 1);
+        expect(pending.verificationData, containsPair('nonce', 'n-1'));
 
         // And the retry token completes the login normally.
         final pass2 = await server.authenticatePass2(
@@ -2520,15 +2525,15 @@ void main() {
     test(
       'an exhausted challenge is refused without consulting the adaptor',
       () async {
-        final exhausted = Tom2FAChallenge(
-          type: 'fake',
-          attempt: 3,
-          attemptsAllowed: 3,
-          expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 5)),
+        // Exhausted where the count is kept: in the pending sign-in.
+        final token = await issuedChallenge();
+        final pending = await _pendingOf(token);
+        await TomPendingSignInStore.resolve().update(
+          pending.copyWith(attempts: pending.attemptsAllowed),
         );
         final result = await server.authenticatePass2(
           _message(password: '424242'),
-          challengeToken: _tokenCarrying(exhausted),
+          challengeToken: token,
         );
 
         expect(result.error, 'login.error.2fa.attempts-exhausted');
@@ -2766,8 +2771,8 @@ void main() {
 
   /// [Tom2FAEnrolmentState.fromClaims] is the server-side twin of the kernel's
   /// [Tom2FAPendingEnrolment.fromClaims]: the two read the *same claims out of
-  /// the same token*, one to drive the UI and one to authorise the enrolment
-  /// passes. They must therefore agree on what each claim means, which is why
+  /// the same token*, the client's to draw its panel and the server's to read
+  /// the offered shape. They must therefore agree on what each claim means, which is why
   /// both read booleans through [Tom2FAClaims.isTrue].
   group('TomRecoveryCodes', () {
     Tom2FAContext contextFor(int id) =>
@@ -3377,72 +3382,6 @@ void main() {
   /// deadline as "no deadline" would therefore hand a client an unbounded
   /// confirmation window for the asking.
   group('Tom2FAEnrolmentState expiry decoding', () {
-    /// The public payload and encrypted section of a genuinely begun
-    /// enrolment, as the authentication server's token issue would write them.
-    (Map<String, dynamic>, Map<String, dynamic>) begun({DateTime? now}) {
-      final state =
-          Tom2FAEnrolmentState(
-            offeredTypes: const ['totp'],
-            skippable: true,
-          ).withOffer(
-            const Tom2FAEnrolmentOffer(
-              type: 'totp',
-              hint: 'authenticator',
-              enrolmentData: {'secret': 'S3CR3T'},
-              validity: Duration(minutes: 10),
-            ),
-            now: now ?? DateTime.utc(2026, 1, 1, 12),
-          );
-      return (
-        state.toClaims().cast<String, dynamic>(),
-        state.secretClaims!.cast<String, dynamic>(),
-      );
-    }
-
-    test('an honest begun state round-trips with its deadline intact', () {
-      final (payload, secret) = begun();
-
-      final state = Tom2FAEnrolmentState.fromClaims(payload, secret);
-
-      expect(state!.hasOffer, isTrue);
-      expect(state.expiresAt, equals(DateTime.utc(2026, 1, 1, 12, 10)));
-      expect(state.isExpired(DateTime.utc(2026, 1, 1, 12, 9)), isFalse);
-      expect(state.isExpired(DateTime.utc(2026, 1, 1, 12, 11)), isTrue);
-    });
-
-    test('a begun state whose expiry claim was dropped is refused', () {
-      final (payload, secret) = begun();
-      payload.remove(Tom2FAEnrolmentClaims.expiresAt);
-
-      expect(
-        () => Tom2FAEnrolmentState.fromClaims(payload, secret),
-        throwsA(
-          isA<TomLoginException>().having(
-            (e) => e.key,
-            'key',
-            'login.error.2fa.enrolment-offer-invalid',
-          ),
-        ),
-        reason:
-            'the offer is authentic (encrypted) but its bound is not, so a '
-            'missing deadline is a client having removed the one claim that '
-            'closes the window',
-      );
-    });
-
-    test('a begun state whose expiry claim is malformed is refused', () {
-      for (final raw in <Object?>['', 'soon', 'null', 0, false, <String>[]]) {
-        final (payload, secret) = begun();
-        payload[Tom2FAEnrolmentClaims.expiresAt] = raw;
-
-        expect(
-          () => Tom2FAEnrolmentState.fromClaims(payload, secret),
-          throwsA(isA<TomLoginException>()),
-          reason: '$raw (${raw.runtimeType}) is not a readable instant',
-        );
-      }
-    });
-
     test('the offered shape still decodes without any deadline', () {
       // The rule is about a *begun* enrolment. A user still choosing has no
       // window to close, and demanding one would break the choosing stop.
@@ -3758,10 +3697,15 @@ void main() {
         publicClaims?[Tom2FAEnrolmentClaims.clientData],
         containsPair('setupCode', _EnrollableAdaptor.secret),
       );
-      // ...and the copy the server confirms against is encrypted, so a client
-      // cannot swap the material it is about to be tested on.
+      // ...and the copy the server confirms against is kept in the pending
+      // sign-in, so a client cannot swap the material it is about to be
+      // tested on.
       expect(publicClaims, isNot(contains(Tom2FAEnrolmentClaims.offerData)));
-      expect(begunToken.secretData, contains(Tom2FAEnrolmentClaims.offerData));
+      expect(
+        begunToken.secretData ?? const {},
+        isNot(contains(Tom2FAEnrolmentClaims.offerData)),
+      );
+      expect((await _pendingOf(begunToken)).offer?.type, 'app');
 
       final done = await server.completeTwoFactorEnrolment(
         _message(password: _EnrollableAdaptor.confirmation),
@@ -4112,22 +4056,18 @@ void main() {
     /// The confirmation window, exercised at the boundary it exists to draw.
     ///
     /// The expiry claim is a public claim, so a client holding the interim
-    /// token can rewrite it in the string it sends. The enrolment passes take
-    /// an already-decoded token, so these three tests hand them one whose
-    /// claim was rewritten on the wire: a deadline in the past, no deadline at
-    /// all, and a deadline that is not an instant. All three must refuse,
-    /// because the alternative to refusing is a generated secret that stays
-    /// confirmable for as long as somebody keeps the token.
+    /// token can rewrite it in the string it sends. The deadline that counts
+    /// is the pending sign-in's, kept on the server: a rewritten claim — a
+    /// deadline in the future, none at all, one that is not an instant —
+    /// neither revives a lapsed offer nor ends a live one.
     group('the confirmation window is not the client\'s to move', () {
       /// A begun enrolment whose public expiry claim has been rewritten to
       /// [value], as a client holding the interim token could rewrite it.
       ///
       /// The rewrite is done to the token *string* -- the payload segment
       /// decoded, edited, re-encoded, the signature left as it was -- because
-      /// that is the edit a client can make. A decoded token's `payload` is
-      /// read-only, so there is no editing the object in hand.
+      /// that is the edit a client can make.
       Future<TomClientJwtToken> tamperedOffer(Object? value) async {
-        policy(Tom2FARequirement.required);
         final (_, token) = await login();
         final begun = await server.beginTwoFactorEnrolment(
           _message(password: 'app'),
@@ -4149,8 +4089,39 @@ void main() {
         return TomClientJwtToken('$header.$rewritten.$signature');
       }
 
-      test('a lapsed offer cannot be confirmed', () async {
-        final lapsed = await tamperedOffer(
+      test(
+        'a lapsed offer cannot be confirmed, whatever its token claims',
+        () async {
+          policy(Tom2FARequirement.required);
+          final clock = TomTestClock().install();
+          for (final value in <Object?>[
+            clock.now().add(const Duration(days: 1)).toIso8601String(),
+            null,
+            'whenever',
+          ]) {
+            final lapsed = await tamperedOffer(value);
+            clock.advance(const Duration(minutes: 11));
+
+            final result = await server.completeTwoFactorEnrolment(
+              _message(password: _EnrollableAdaptor.confirmation),
+              enrolmentToken: lapsed,
+            );
+
+            expect(result.error, 'login.error.2fa.enrolment-expired');
+            expect(result.authorizationToken, isEmpty);
+          }
+          expect(
+            enrollable.confirmed,
+            0,
+            reason: 'the window closes before the adaptor is consulted',
+          );
+          expect(await store.enrolmentsFor(contextOfAlice()), isEmpty);
+        },
+      );
+
+      test('a rewritten claim does not end a live offer', () async {
+        policy(Tom2FARequirement.required);
+        final edited = await tamperedOffer(
           DateTime.now()
               .toUtc()
               .subtract(const Duration(seconds: 1))
@@ -4159,67 +4130,41 @@ void main() {
 
         final result = await server.completeTwoFactorEnrolment(
           _message(password: _EnrollableAdaptor.confirmation),
-          enrolmentToken: lapsed,
+          enrolmentToken: edited,
         );
 
-        expect(result.error, 'login.error.2fa.enrolment-expired');
-        expect(result.authorizationToken, isEmpty);
-        expect(
-          enrollable.confirmed,
-          0,
-          reason: 'the window closes before the adaptor is consulted',
-        );
-        expect(await store.enrolmentsFor(contextOfAlice()), isEmpty);
+        expect(result.error, isEmpty);
+        expect(enrollable.confirmed, 1);
       });
 
-      test('an offer with its deadline removed cannot be confirmed', () async {
-        final unbounded = await tamperedOffer(null);
-
-        final result = await server.completeTwoFactorEnrolment(
-          _message(password: _EnrollableAdaptor.confirmation),
-          enrolmentToken: unbounded,
-        );
-
-        expect(result.error, 'login.error.2fa.enrolment-offer-invalid');
-        expect(result.authorizationToken, isEmpty);
-        expect(enrollable.confirmed, 0);
-        expect(await store.enrolmentsFor(contextOfAlice()), isEmpty);
-      });
-
-      test(
-        'an offer with an unreadable deadline cannot be confirmed',
-        () async {
-          final unreadable = await tamperedOffer('whenever');
-
-          final result = await server.completeTwoFactorEnrolment(
-            _message(password: _EnrollableAdaptor.confirmation),
-            enrolmentToken: unreadable,
+      // The enrolment window bounds the whole pending sign-in: past it, no
+      // enrolment pass goes on, whatever the token claims.
+      test('every enrolment pass refuses past the enrolment window', () async {
+        policy(Tom2FARequirement.required);
+        final clock = TomTestClock().install();
+        for (final pass
+            in <
+              Future<TomAuthenticationResult> Function(TomClientJwtToken token)
+            >[
+              (token) => server.beginTwoFactorEnrolment(
+                _message(password: 'app'),
+                enrolmentToken: token,
+              ),
+              (token) => server.skipTwoFactorEnrolment(
+                _message(),
+                enrolmentToken: token,
+              ),
+              (token) => server.completeTwoFactorEnrolment(
+                _message(password: _EnrollableAdaptor.confirmation),
+                enrolmentToken: token,
+              ),
+            ]) {
+          final token = await tamperedOffer(null);
+          clock.advance(
+            TomPendingSignIns.enrolmentWindow + const Duration(seconds: 1),
           );
-
-          expect(result.error, 'login.error.2fa.enrolment-offer-invalid');
-          expect(enrollable.confirmed, 0);
-          expect(await store.enrolmentsFor(contextOfAlice()), isEmpty);
-        },
-      );
-
-      // Skipping and re-choosing read the same claims through the same
-      // decoder, so an unbounded offer must be refused there too rather than
-      // being a quieter way past the same check.
-      test('every enrolment pass refuses an unbounded offer', () async {
-        final unbounded = await tamperedOffer(null);
-
-        for (final pass in <Future<TomAuthenticationResult> Function()>[
-          () => server.beginTwoFactorEnrolment(
-            _message(password: 'app'),
-            enrolmentToken: unbounded,
-          ),
-          () => server.skipTwoFactorEnrolment(
-            _message(),
-            enrolmentToken: unbounded,
-          ),
-        ]) {
-          final result = await pass();
-          expect(result.error, 'login.error.2fa.enrolment-offer-invalid');
+          final result = await pass(token);
+          expect(result.error, 'login.error.2fa.enrolment-expired');
         }
       });
     });
@@ -4288,6 +4233,13 @@ void main() {
 ///
 /// Lets a test present a challenge in a state pass 1 will not naturally produce
 /// (already exhausted, already lapsed) without stubbing the clock.
+/// The pending sign-in [token] names, in the default store.
+Future<TomPendingSignIn> _pendingOf(TomClientJwtToken token) async =>
+    (await TomPendingSignInStore.resolve().read(
+      null,
+      token.payload![TomPendingSignIns.idClaim] as String,
+    ))!;
+
 TomClientJwtToken _tokenCarrying(Tom2FAChallenge challenge) {
   final principal = _principal(
     TomAuthenticationData(

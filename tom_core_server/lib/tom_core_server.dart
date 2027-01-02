@@ -93,6 +93,8 @@ export 'src/tomserver/authentication/tenant_provider_sets.dart';
 export 'src/tomserver/authentication/two_factor.dart';
 export 'src/tomserver/authentication/two_factor_attempts.dart';
 export 'src/tomserver/authentication/two_factor_attempts_sql.dart';
+export 'src/tomserver/authentication/pending_sign_in.dart';
+export 'src/tomserver/authentication/pending_sign_in_sql.dart';
 export 'src/tomserver/authentication/two_factor_send_limit.dart';
 export 'src/tomserver/authentication/two_factor_send_limit_sql.dart';
 export 'src/tomserver/authentication/two_factor_delivered_code.dart';

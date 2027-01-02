@@ -104,8 +104,8 @@ class _DirectoryService implements TomAuthenticationService {
 ///
 /// The offer, like a challenge, carries two payloads. `clientData` is what the
 /// user installs; `enrolmentData` is the copy the server confirms against, and
-/// it rides encrypted, so a client cannot swap the secret it is about to prove
-/// possession of.
+/// it stays on the server, in the pending sign-in the token names, so a client
+/// cannot swap the secret it is about to prove possession of.
 class _AuthenticatorApp implements Tom2FAService, Tom2FAEnrolmentSupport {
   /// The mechanism key this adaptor is registered under.
   static const String type = 'app';
@@ -318,17 +318,25 @@ Future<void> run() async {
   print('secret to install:         ${clientData?['setupCode']}');
   print('provisioning URI:          ${clientData?['otpauthUri']}');
 
-  // The copy the server will confirm against is not in those claims. It rides
-  // in the encrypted section, so the client cannot substitute a secret it
-  // already knows the code for.
+  // The copy the server will confirm against is in no claim at all. It stays
+  // in the pending sign-in the token names, on the server, so the client
+  // cannot substitute a secret it already knows the code for.
   final begunToken = TomClientJwtToken(begun.authorizationToken);
+  final pending = await TomPendingSignInStore.resolve().read(
+    null,
+    begunToken.payload![TomPendingSignIns.idClaim] as String,
+  );
   print(
     'offer data public:         '
     '${publicClaims?.containsKey(Tom2FAEnrolmentClaims.offerData)}',
   );
   print(
-    'offer data encrypted:      '
+    'offer data in the token:   '
     '${begunToken.secretData?.containsKey(Tom2FAEnrolmentClaims.offerData)}',
+  );
+  print(
+    'offer in pending sign-in:  '
+    '${pending?.offer?.enrolmentData['secret'] == _AuthenticatorApp.secret}',
   );
 
   // Example 4: a wrong confirmation is retryable, and it says so by key. Note
@@ -462,8 +470,14 @@ Future<void> run() async {
     'the copy the server confirms against is not readable by the client',
   );
   check(
-    begunToken.secretData!.containsKey(Tom2FAEnrolmentClaims.offerData),
-    'that copy rides encrypted instead, so the secret cannot be substituted',
+    !(begunToken.secretData?.containsKey(Tom2FAEnrolmentClaims.offerData) ??
+        false),
+    'nor by anyone who decrypts the token',
+  );
+  check(
+    pending?.offer?.enrolmentData['secret'] == _AuthenticatorApp.secret,
+    'that copy stays in the pending sign-in instead, so the secret cannot be '
+    'substituted',
   );
   check(
     mistyped.error == 'login.error.2fa.enrolment-invalid-code',

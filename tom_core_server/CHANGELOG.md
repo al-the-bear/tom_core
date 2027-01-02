@@ -1,5 +1,30 @@
 ## Unreleased
 
+### Changed — the pending sign-in shared across nodes
+
+- **`TomPendingSignIn`** (`authentication/pending_sign_in.dart`): the state of
+  a local sign-in between the accepted password and the session — the open
+  second-factor challenge with its verification data and wrong-code count, a
+  step-up's challenge, the pending enrolment with its offer, and what the
+  sign-in policies and callouts decided — is kept on the server in a
+  `TomPendingSignInStore`, not in the interim token, which only names it
+  (public claim `pending_sign_in`). `TomMemoryPendingSignInStore.shared` is the
+  per-process default; `TomSqlPendingSignInStore` keeps it in the system table
+  `tom_pending_sign_in` (reference migration
+  `[11]-create_tom_pending_sign_in.sql`), shared by every node, so a challenge
+  begun on one node is answered on another.
+- An attempt is spent with a compare-and-swap on the record before the answer
+  is checked, so the count holds across nodes; the accepted answer takes the
+  record, so a sent code (kept only as its salted hash) is used once. The
+  token's encrypted section no longer carries the verification data or the
+  enrolment offer; `Tom2FAEnrolmentState.secretClaims` is removed and
+  `Tom2FAEnrolmentState.fromClaims` reads the public claims only.
+- **Enrolment inside the pending sign-in:** an imported user whose source
+  required a second factor (`TomSourceSecondFactors`, a bean) and a user whose
+  factors are all of disabled methods enrol a factor after the password and
+  before any session opens, bounded by `TomPendingSignIns.enrolmentWindow`
+  (15 minutes); the enrolment cannot be skipped.
+
 ### Added — sign-in policies and callouts
 
 - **The sign-in decision point** (`authentication/sign_in_decisions.dart`):

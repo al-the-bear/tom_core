@@ -34,6 +34,7 @@ access rules as a user.
 - [Two-Factor Authentication](#two-factor-authentication)
   - [The whole path, across both packages](#the-whole-path-across-both-packages)
   - [The interim token is not a session](#the-interim-token-is-not-a-session)
+  - [The pending sign-in](#the-pending-sign-in)
   - [The policy decides](#the-policy-decides)
   - [Enrolment](#enrolment)
   - [Wiring a second factor](#wiring-a-second-factor)
@@ -320,6 +321,13 @@ access rules as a user.
 | `TomSqlTwoFactorSendLimiter` · `TomTwoFactorSendRow` | class / class | The runs of sent codes in `tom_two_factor_send`, shared by every node; the row as the data source maps it |
 | `twoFactorSendTable` · `defaultTwoFactorSendTable` | function / const String | The `tom_two_factor_send` declaration and its default name |
 | `tom2FATokenFingerprint` | function | The SHA-256 an attempt store keys on, so the log holds a digest rather than a usable token |
+| `TomPendingSignIn` · `TomPendingStep` | class / enum | A local sign-in's state while a second factor is answered or enrolled: the challenge with its verification data and attempts, a step-up's session, the pending enrolment with its offer, what the sign-in decided; its step, `challenge` or `enrolment` |
+| `TomPendingSignInStore` | abstract interface class | Where the pending sign-ins live: insert, read, a compare-and-swap update, take once, purge. `TomMemoryPendingSignInStore.shared` is the per-process default |
+| `TomMemoryPendingSignInStore` | class | The default store — a map in this process, swept as it is written |
+| `TomSqlPendingSignInStore` · `TomPendingSignInRow` | class / class | The pending sign-ins in `tom_pending_sign_in`, shared by every node; the row as the data source maps it |
+| `pendingSignInTable` · `pendingSignInTableDdl` · `defaultPendingSignInTable` | function / function / const String | The `tom_pending_sign_in` declaration, its DDL and its default name |
+| `TomPendingSignIns` | abstract final class | The token claim naming the record (`idClaim`), the enrolment window, the sweep age, and record ids |
+| `TomSourceSecondFactors` | abstract interface class | The hook answering the second factors an imported user's source required; a non-empty answer makes an enrolment required inside the pending sign-in |
 | `TomMemory2FAEnrolmentStore` | class | In-memory store, for tests and single-process development |
 | `TomPersistent2FAEnrolmentStore` | class | Store over `TomUserTwoFactorEnrolment`, secrets encrypted at rest |
 | `TomUserTwoFactorEnrolment` | class | One persisted enrolment row; the entity behind `@TomDbTable('tom_user_two_factor_enrolment')`, its `principalId` declared the data subject and its `hint` personal for the privacy module; read from the primary, never a read replica (`@TomPrimaryReads`) |
@@ -1086,7 +1094,7 @@ and the four shapes a deployment can be in are these:
 │   └─ Tom2FARegistry.lookup('totp')              → Tom2FAService          │
 │   └─ service.issueChallenge(Tom2FAContext)      → Tom2FAChallengeSpec    │
 │        .clientData        ──► public claims     (the client's UI reads)  │
-│        .verificationData  ──► encrypted claims  (only pass 2 reads)      │
+│        .verificationData  ──► pending sign-in   (server; pass 2 reads)   │
 └──────────────────────────────┬───────────────────────────────────────────┘
                                │ TomAuthenticationResult
                                │   requires2FA = true, twoFactorType = 'totp'
@@ -1103,7 +1111,7 @@ and the four shapes a deployment can be in are these:
 ┌─ tom_core_server ────────────────────────────────────────────────────────┐
 │ authenticatePass2(message)                                               │
 │   └─ Tom2FAChallenge.fromClaims(bearer.payload)  (kernel type)           │
-│   └─ expiry / attempt checks, then Tom2FARegistry.lookup(challenge.type)  │
+│   └─ pending sign-in read, attempt spent (shared), then lookup(type)     │
 │   └─ service.verifySubmission(context, Tom2FASubmission)  → bool         │
 └──────────────────────────────┬───────────────────────────────────────────┘
                                ▼
@@ -1137,9 +1145,69 @@ pass 2 needs no second trip to the user store, and the principal cannot be
 swapped for another between the passes. The claims are there; the
 `authenticated` flag that would make them usable is not.
 
-There is no server-side "pending login" record anywhere in this flow. Any
-server instance can complete a login another instance started, and a deployment
-adds no session store to switch 2FA on.
+What the server must remember between the passes — the challenge's
+verification data, the wrong-code count, an enrolment offer — is not in the
+token: it is the **pending sign-in** the token names, a record every node
+shares (see [The pending sign-in](#the-pending-sign-in)). Any node completes a
+sign-in another began.
+
+### The pending sign-in
+
+A local sign-in that owes a second factor keeps its state on the server, as one
+`TomPendingSignIn` in the installed `TomPendingSignInStore`. The interim token
+carries only its id, in the public claim `pending_sign_in`
+(`TomPendingSignIns.idClaim`); the record holds:
+
+- the step — `challenge` (a factor to answer) or `enrolment` (one to set up);
+- the open challenge: its mechanism, its `verificationData` (for a sent code a
+  salt and a hash, never the code), the attempts spent and allowed;
+- a step-up's session id, when the challenge steps up a session instead of
+  opening one;
+- the pending enrolment: the types offered, whether it may be skipped, and once
+  begun the offer with its `enrolmentData` (for an e-mail or SMS code its hash
+  and the address it proves) and its own deadline;
+- what the sign-in decided before the factor: the session's kind, whether a
+  phishing-resistant factor is required, whether the callouts run.
+
+**Shared across nodes.** `TomSqlPendingSignInStore` keeps the records in
+`tom_pending_sign_in`, a system table whose rows record their tenant, beside
+the pending external sign-ins of `tom_oauth_state`; its reference migration is
+`example/authentication/migrations/system/main/tomcore/[11]-create_tom_pending_sign_in.sql`.
+Without a store installed, `TomMemoryPendingSignInStore.shared` serves one
+process; `TomSqlPendingSignInStore.named` on a data source that is not
+registered throws `pending_sign_in.store.unknown_datasource`. A challenge begun on one node is answered on another, and its count
+holds across them:
+
+- a wrong answer spends an attempt with a compare-and-swap on the record's
+  version, **before** the mechanism is asked, so two nodes cannot both spend
+  the last one; the attempts left are the record's, not the token's;
+- an accepted answer takes the record, so a code is used once — a second answer
+  finds nothing (`login.error.2fa.challenge-already-answered`);
+- a lapsed record answers `login.error.2fa.expired` (an enrolment
+  `login.error.2fa.enrolment-expired`) and is taken; the store sweeps records
+  lapsed for ten minutes (`TomPendingSignIns.sweepAfter`).
+
+A step-up (`beginStepUp`) and an enrolment of an SMS or e-mail factor use the
+same record: the code is sent, its hash kept there, and the answer takes it.
+
+**Enrolment inside the pending sign-in.** The record's `enrolment` step runs
+after the password was accepted and before any session opens, authenticated by
+that password and bounded by `TomPendingSignIns.enrolmentWindow` (15 minutes by
+default; an offer's own validity bounds its confirmation inside it). Besides a
+policy that requires a factor the user does not have, two cases put a sign-in
+there whatever the settings require:
+
+- **an imported user whose source required a second factor:** the application
+  installs a `TomSourceSecondFactors` bean, which answers the factors the
+  user's source required (`secondFactorsOf(principal)`); a non-empty answer
+  makes an enrolment required, offering those mechanisms first;
+- **a user whose factors are all of disabled methods:** every factor the user
+  holds is of a mechanism the settings no longer permit or the deployment no
+  longer has; the recovery sets do not count.
+
+Neither may be skipped. Once the factor is confirmed, the sign-in opens its
+session; past the window every enrolment pass answers
+`login.error.2fa.enrolment-expired`.
 
 ### The policy decides
 
@@ -1326,7 +1394,7 @@ shipped mechanisms implement it.
 | `type` | The mechanism being set up |
 | `hint` | What to show the user about the destination or device |
 | `clientData` | Public — travels in the interim token's public claims. For TOTP, the secret and the `otpauth://` URI to scan |
-| `enrolmentData` | Server-only — travels **encrypted**, and is what `confirmEnrolment` checks the typed answer against |
+| `enrolmentData` | Server-only — kept in the pending sign-in, never in a token, and is what `confirmEnrolment` checks the typed answer against |
 | `attemptsAllowed` | Default 3 |
 | `validity` | Default 10 minutes |
 
@@ -1409,7 +1477,7 @@ pass 1  → offer:   Tom2FAEnrolmentState(offeredTypes: [...], skippable: ...)
 beginTwoFactorEnrolment(message..password = chosenType)
                    → support.beginEnrolment(context) → Tom2FAEnrolmentOffer
                    ─ interim token: offer.clientData public,
-                     the whole offer encrypted
+                     the whole offer in the pending sign-in
 completeTwoFactorEnrolment(message..password = typedCode)
                    → support.confirmEnrolment(context, offer, typed)
                    → store.store(context, enrolment)   ← the first write
@@ -1428,10 +1496,11 @@ a mechanism* (`offeredTypes` populated, no offer yet) from *confirm this one*
 Five properties of the round trip are worth stating outright, because each one
 is a decision that could have gone the other way:
 
-- **It is stateless.** The pending enrolment lives entirely in the interim
-  token's claims — the offered types and the attempt counter publicly, the
-  offer's server-only `enrolmentData` in the encrypted section. Any instance can
-  finish what another began, and switching enrolment on adds no session store.
+- **It is shared across nodes.** The pending enrolment is the pending sign-in's
+  (see [The pending sign-in](#the-pending-sign-in)): the offered types, the
+  offer with its server-only `enrolmentData` and the attempts spent. The token
+  announces the offered types and the offer's `clientData` publicly and names
+  the record; any node finishes what another began.
 - **The server names what may be enrolled, not the client.**
   `beginTwoFactorEnrolment` refuses a type that was not in the offer *this token
   was issued with* (`login.error.2fa.enrolment-not-offered`), and the offer was
@@ -1450,15 +1519,11 @@ is a decision that could have gone the other way:
   them for a second code a moment later would prove nothing. A wrong code spends
   one attempt and hands the same offer back, exactly as a wrong challenge answer
   does.
-- **A begun offer without a deadline is not an offer.** `enrolmentExpiresAt` is
-  one of two things bounding a generated secret that is sitting in a token
-  (the other is the attempt counter), so a token that announces an offer but
-  carries no readable expiry is refused with
-  `login.error.2fa.enrolment-offer-invalid` rather than read as unbounded. The
-  cost of refusing is an enrolment the user restarts; the cost of the other
-  reading is a confirmable secret with nothing left to close it. Statelessness
-  is what makes the rule necessary: with no server-side record of the offer,
-  the claim is the only bound there is.
+- **The deadline is the server's.** A begun offer lapses at its own validity or
+  at the end of the enrolment window, whichever comes first; both are kept in
+  the pending sign-in, so a client that rewrites the `enrolmentExpiresAt` it is
+  shown moves nothing. Past it the pass answers
+  `login.error.2fa.enrolment-expired`.
 
 The first factor a user confirms is stored with `isPrimary: true`, so the next
 login has something to challenge without anyone having to nominate it.
@@ -1728,17 +1793,19 @@ must not thereby redirect the second factor, so a proven address outranks an
 asserted one. A user with neither fails the challenge with
 `login.error.2fa.not-enrolled` rather than being silently let through.
 
-**What travels where.** This is the mechanism the encrypted split exists for:
+**What is kept where.** This is the mechanism the split between the token and
+the pending sign-in exists for:
 
 | Blob | Contents | Who reads it |
 | --- | --- | --- |
 | `clientData` (public claims) | the **masked** destination (`a***e@example.com`, `+*******4567`) and the code's length | the client's UI, to prompt |
-| `verificationData` (encrypted claims) | a 16-byte random **salt** and the SHA-256 of `salt + code` | pass 2, to compare |
+| `verificationData` (the pending sign-in) | a 16-byte random **salt** and the SHA-256 of `salt + code` | pass 2, to compare |
 
 The code itself appears in neither. It exists in memory long enough to be sent
-and is never written down, so the interim token the client carries while typing
-cannot be made to yield the answer — not by reading it, and not by decrypting
-it, since what is inside is a salted hash and not the code.
+and is never written down: the interim token the client carries while typing
+holds none of it, and a read of the pending sign-in yields a salted hash, not
+the code. The accepted answer takes the record, so the code is used once, and
+it lapses with the challenge.
 
 **A code that was not sent is not a challenge.** Delivery happens *before* the
 challenge spec is built, and synchronously — through
@@ -2538,8 +2605,8 @@ Three rules make the rest of the flow work:
   login and not only verified; see [Enrolment](#enrolment).
 - **The two blobs are yours; the framework never looks inside either.**
   `clientData` travels in the token's **public** claims, for your own client
-  UI. `verificationData` travels in the **encrypted** section, for your own
-  `verifySubmission`. Anything a client must not see goes in the second one —
+  UI. `verificationData` is kept in the pending sign-in on the server, for your
+  own `verifySubmission`. Anything a client must not see goes in the second one —
   and if a client could compute the answer from what you put in the first one,
   the mechanism is broken.
 - **Adaptors must be stateless between the two calls.** Pass 1 and pass 2 may
@@ -2562,15 +2629,15 @@ Expiry, the attempt counter and adaptor dispatch are generic and handled once in
 | `login.error.2fa.invalid-code` | Wrong answer, attempts remain | A re-issued interim token |
 | `login.error.2fa.attempts-exhausted` | Wrong answer, no attempts left | None — restart at pass 1 |
 | `login.error.2fa.expired` | The challenge lapsed | None — restart at pass 1 |
-| `login.error.2fa.challenge-already-answered` | This interim token has been answered before — a replay, or an honest double-submit | None; the answer that spent it already returned the token to continue with |
-| `login.error.2fa.no-challenge` | No interim token was presented, or it carries none | None |
+| `login.error.2fa.challenge-already-answered` | This interim token has been answered before — a replay, or an honest double-submit — or its pending sign-in was already taken by an accepted answer | None; the answer that spent it already returned the token to continue with |
+| `login.error.2fa.no-challenge` | No interim token was presented, it carries none, or it names no pending sign-in | None |
 | `login.error.2fa.unsupported-mechanism` | No adaptor registered for the mechanism | None |
 | `login.error.2fa.not-enrolled` | Nothing to challenge against: no TOTP secret resolves, or no address is on record for a delivered code | None |
 | `login.error.2fa.delivery-failed` | A delivered code could not be handed to its transport, so no challenge was issued | None |
 | `login.error.2fa.send-limit` | A code was sent to this address too recently; `retryAfterSeconds` says how long to wait. Nothing was sent | None |
 | `login.error.2fa.no-destination` | Enrolment was begun for a delivered code with no address on record to confirm | None |
 | `login.error.2fa.enrolment-code-invalid` | The confirmation code did not match the one just sent; nothing is stored | A re-issued offer, until attempts run out |
-| `login.error.2fa.enrolment-offer-invalid` | The enrolment offer is unusable — no destination for a delivered code, a confirmation on a token on which nothing was begun, or a begun offer whose `enrolmentExpiresAt` claim is absent or unreadable | None |
+| `login.error.2fa.enrolment-offer-invalid` | The enrolment offer is unusable — no destination for a delivered code, or a confirmation of a pending sign-in on which nothing was begun | None |
 | `login.error.2fa.webauthn-registration-invalid` | The authenticator's registration response failed a check — another challenge, origin, ceremony or RP id, an unverified user where verification is required, or a key this server cannot verify with; nothing is stored | A re-issued offer, until attempts run out |
 
 The enrolment passes add their own, all of them from
@@ -2582,7 +2649,7 @@ The enrolment passes add their own, all of them from
 | `login.error.2fa.enrolment-not-offered` | The chosen mechanism was not among the types *this token* was issued offering | None |
 | `login.error.2fa.unsupported-mechanism` | No **enrollable** adaptor is registered for the chosen mechanism, or none of the permitted mechanisms can be enrolled here | None |
 | `login.error.2fa.enrolment-unavailable` | There is no `Tom2FAEnrolmentStore`, so a confirmed factor could not be recorded | None |
-| `login.error.2fa.enrolment-expired` | The offer lapsed (default 10 minutes) | None — restart at pass 1 |
+| `login.error.2fa.enrolment-expired` | The offer lapsed (default 10 minutes), or the pending sign-in's enrolment window did (default 15 minutes) | None — restart at pass 1 |
 | `login.error.2fa.enrolment-attempts-exhausted` | The confirmation was wrong once too often | None — restart at pass 1 |
 | `login.error.2fa.enrolment-already-answered` | This offer token has been answered before | None; the answer that spent it already returned the token to continue with |
 | `login.error.2fa.enrolment-required` | A skip was attempted on an offer the server did not mark skippable | None |
@@ -2625,19 +2692,16 @@ failure, and the mechanisms that *were* wired stay registered.
 
 ### The attempt counter, and what makes it a bound
 
-The counter lives in the token and advances only along the chain of re-issued
-tokens. On its own that bounds a **cooperative** client, and gives a UI its "2
-tries left". It does not bound an uncooperative one: a server holding no record
-of which interim tokens it has already answered cannot tell a replay of an
-*earlier* token in the chain from its original presentation, and that earlier
-token is still valid and still carries its lower count. Replay pass 1's token
-and the allowance is fresh every time — bounded only by how many requests fit
-inside the challenge's validity, which for six digits and five minutes is not a
-bound on anything.
+The counter is the pending sign-in's
+([The pending sign-in](#the-pending-sign-in)): every answer spends an attempt of
+the shared record, with a compare-and-swap, before the mechanism is asked. So
+the challenge admits its `attemptsAllowed` answers however a client orders its
+requests and whichever nodes receive them; the token's public count only tells
+a UI its "2 tries left".
 
-One recorded fact closes it: *this token has been answered*. `Tom2FAAttemptStore`
-holds it, and `authenticatePass2` consults it **before** asking the mechanism
-anything:
+One more recorded fact refuses a replay: *this token has been answered*.
+`Tom2FAAttemptStore` holds it, and `authenticatePass2` consults it before the
+count is spent:
 
 ```dart
 abstract class Tom2FAAttemptStore {
@@ -2646,9 +2710,7 @@ abstract class Tom2FAAttemptStore {
 }
 ```
 
-Each token in the chain is then answerable exactly once, and since a wrong
-answer is what mints the next token, the whole chain admits exactly
-`attemptsAllowed` guesses however the attacker orders it. A replay is refused
+Each token in the chain is then answerable exactly once. A replay is refused
 with `login.error.2fa.challenge-already-answered` — including a replay of a
 *correct* answer, so one interim token cannot mint two sessions. An honest
 client that double-submits meets the same refusal, and should: it already holds
@@ -2662,23 +2724,22 @@ also carries the username and mechanism, because the seam is where a
 per-principal rate limit would go, and such a limiter has to know whose attempt
 it is refusing.
 
-**`Tom2FAMemoryAttemptStore` is installed by default, and is per process.** A
-bound that has to be opted into is a bound most deployments will not have, so
-the default is on; in a load-balanced cluster each node bounds only what reaches
-it, so the effective allowance is the challenge's times the node count. Finite,
-which is the property that matters, and a deployment that wants the exact cap
-installs `TomSqlTwoFactorAttemptStore`: the system table `tom_two_factor_attempt`,
+**`Tom2FAMemoryAttemptStore` is installed by default, and is per process.** In
+a load-balanced cluster a replay to another node passes it and is refused by the
+pending sign-in's count; a deployment that wants each token refused on every
+node installs `TomSqlTwoFactorAttemptStore`: the system table `tom_two_factor_attempt`,
 keyed by the fingerprint, where `spend` is one insert a row of the token
 refuses (read as `false`) and a lapsed record is taken over by one conditional
 `UPDATE`, so it never refuses. Its reference migration is
-`example/authentication/migrations/system/main/tomcore/[8]-create_tom_two_factor_attempt.sql`. One that genuinely
-wants the old stateless behaviour installs a store whose `spend` always answers
-`true`; the choice is made by installing something, not by forking the pass.
+`example/authentication/migrations/system/main/tomcore/[8]-create_tom_two_factor_attempt.sql`. One that wants no
+replay record installs a store whose `spend` always answers `true`; the count
+still bounds the guesses.
 
 The challenge's own short validity still bounds the chain in time on top of all
 this.
 
-Enrolment confirmation is bounded the same way and by the same store, refusing a
+Enrolment confirmation is bounded the same way — the pending sign-in's count
+and the same store — refusing a
 replay with `login.error.2fa.enrolment-already-answered`. It matters for the
 mechanisms whose confirmation is a code sent out of band: an authenticator app
 hands the secret to whoever holds the token, so guessing its code proves
@@ -6751,41 +6812,41 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | 7 of 80 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
+| `dart:async` | dart | 7 of 82 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 58 of 80 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 60 of 82 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
 | `dart:io` | dart | `identity_export.dart`, `jwt_keys.dart`, `saml_flow.dart`, `saml_provider.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `File`, reading the configured key and certificate files and writing an identity export; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
-| `dart:math` | dart | 15 of 80 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, and for a server-side session's id, cookie secret and refresh tokens |
-| `dart:typed_data` | dart | 16 of 80 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 20 of 80 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
-| `dart_jsonwebtoken` | package | 8 of 80 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
+| `dart:math` | dart | 16 of 82 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, for a server-side session's id, cookie secret and refresh tokens, and for a pending sign-in's id |
+| `dart:typed_data` | dart | 16 of 82 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 20 of 82 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart_jsonwebtoken` | package | 8 of 82 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart`, `uam_guest_authentication.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport; the guest rights' call to Tom UAM |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 13 of 80 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 16 of 80 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `pointycastle` | package | 13 of 82 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 16 of 82 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `shelf_router` | package | `authorization_server.dart` | `Router`, on which the authorization server mounts its routes |
 | `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
-| `tom_core_kernel` | package | 71 of 80 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 73 of 82 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
 | `xml` | package | `saml_flow.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | `yaml` | package | `identity_export.dart` | `loadYaml`, reading an identity export's manifest (JSON or YAML) |
-| [audit](audit.md) | module | 7 of 80 files | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change; `TomAuditTrail.recordAction` with `TomAuditOutcome.denied`, the record of a blocked sign-in and a denied callout |
+| [audit](audit.md) | module | 7 of 82 files | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change; `TomAuditTrail.recordAction` with `TomAuditOutcome.denied`, the record of a blocked sign-in and a denied callout |
 | [authorization](authorization.md) | module | `authentication_server.dart`, `identity_export.dart`, `token_endpoint.dart` | `TomAuthorizationCache.isRevoked`, which a session's renewal asks of the token it presents and the authorization server of an access token it reads; `TomPrincipalResourceGrant` and `TomPrincipalDelegation`, the rows the identity export reads |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart`, `sessions.dart`, `token_status_endpoints.dart`, `uam_guest_authentication.dart` | `TomCacheEpochs` and `TomCacheEpochTag`, the tenant's `rights` epoch a guest's cached rights are tagged with; `TomCacheInvalidator.endSession` and `revokeTenant`, which carry the end of a session or of a tenant's sessions to every node, and `revokeToken`, which carries an access token revoked at the revocation endpoint; `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 80 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 22 of 80 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
-| [endpoints](endpoints.md) | module | 7 of 80 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server is |
-| [little_things](little_things.md) | module | 33 of 80 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
+| [configuration](configuration.md) | module | 7 of 82 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 23 of 82 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_pending_sign_in`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [endpoints](endpoints.md) | module | 7 of 82 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server is |
+| [little_things](little_things.md) | module | 34 of 82 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 15 of 80 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 16 of 82 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart`, `identity_export.dart` | `TomUserPreferences`; `TomUserPreference` and its repository, the rows the identity export reads |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [ratelimit](ratelimit.md) | module | `authorization_server.dart`, `authorization_server_hooks.dart`, `sign_in_decisions.dart` | `TomRateLimits.enforce` and `TomRateLimitedException`, the authorization server's endpoints counted in their classes; `TomClientAddress` and the rate limits' trusted proxies, from which the sign-in policies read a request's address; `TomRateLimitOperation`, the operations `TomDefaultOidcRateLimitClasses` registers |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | 7 of 80 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | 8 of 82 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

@@ -343,6 +343,9 @@ final Map<String, String> _guardedElsewhere = {
   _migration('authentication', _system, '[9]-create_tom_two_factor_send.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against twoFactorSendTable',
+  _migration('authentication', _system, '[11]-create_tom_pending_sign_in.sql'):
+      'descriptor table — framework_schema_test.dart converges the system '
+      'tree against pendingSignInTable',
   _migration('authentication', _system, '[10]-create_tom_workload_proof.sql'):
       'descriptor table — framework_schema_test.dart converges the system '
       'tree against workloadProofTable',

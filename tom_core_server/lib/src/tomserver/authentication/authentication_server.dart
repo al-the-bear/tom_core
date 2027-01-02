@@ -15,6 +15,7 @@ import 'sign_in_organization.dart';
 import 'key_challenge_sign_in.dart';
 import 'workload_identity_sign_in.dart';
 import 'passkey_sign_in.dart';
+import 'pending_sign_in.dart';
 import 'sign_in_decisions.dart';
 import 'two_factor.dart';
 import 'two_factor_attempts.dart';
@@ -305,7 +306,11 @@ class TomAuthenticationServer {
   Future<TomAuthenticationResult> authenticatePass2(
     TomAuthenticationMessage m, {
     TomClientJwtToken? challengeToken,
-  }) => _answerChallenge(m, challengeToken, (challenge, context, token) async {
+  }) => _answerChallenge(m, challengeToken, (
+    challenge,
+    context,
+    verificationData,
+  ) async {
     final adaptor = Tom2FARegistry.lookup(challenge.type);
     if (adaptor == null) {
       throw TomLoginException(
@@ -320,7 +325,7 @@ class TomAuthenticationServer {
       Tom2FASubmission(
         submitted: m.password,
         challenge: challenge.withConsumedAttempt(),
-        verificationData: _verificationDataOf(token),
+        verificationData: verificationData,
       ),
     );
   });
@@ -354,7 +359,7 @@ class TomAuthenticationServer {
     Future<bool> Function(
       Tom2FAChallenge challenge,
       Tom2FAContext context,
-      TomClientJwtToken token,
+      Map<String, Object?> verificationData,
     )
     verify, {
     bool recoveryCode = false,
@@ -384,24 +389,6 @@ class TomAuthenticationServer {
           reason: TomLoginFailure.secondFactorInvalid,
         );
       }
-      if (challenge.isExhausted) {
-        throw TomLoginException(
-          'login.error.2fa.attempts-exhausted',
-          'No two-factor attempts remain',
-          reason: TomLoginFailure.rateLimited,
-        );
-      }
-      // A sign-in policy that asked for a phishing-resistant factor is met by
-      // none other — not by a recovery code either.
-      if (_phishingResistantOf(token) &&
-          (recoveryCode ||
-              !TomSignInPolicies.isPhishingResistant(challenge.type))) {
-        throw TomLoginException(
-          'login.error.2fa.phishing-resistant-required',
-          'A sign-in policy requires a phishing-resistant second factor',
-          reason: TomLoginFailure.secondFactorRequired,
-        );
-      }
 
       // The interim token carries the access-control payload pass 1 resolved,
       // so the completed session needs no second trip to the user store — and
@@ -413,10 +400,37 @@ class TomAuthenticationServer {
         token,
       );
 
-      // Before the mechanism is asked anything, so a replay costs a request and
-      // buys no information. The token's own identity is what is spent: a wrong
-      // answer is what mints the next token, so one answer per token is one
-      // guess per allowance, whichever token in the chain is presented.
+      // The pending sign-in the token names, on whichever node it began: the
+      // challenge's mechanism, its verification data and its count live there.
+      final pendingStore = TomPendingSignInStore.resolve();
+      final pending = await _pendingRecordOf(
+        token,
+        principal,
+        TomPendingStep.challenge,
+        pendingStore,
+      );
+      if (pending.isExpired()) {
+        await pendingStore.take(pending.tenant, pending.id);
+        throw TomLoginException(
+          'login.error.2fa.expired',
+          'The two-factor challenge has expired',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
+      final type = pending.challengeType ?? challenge.type;
+      // A sign-in policy that asked for a phishing-resistant factor is met by
+      // none other — not by a recovery code either.
+      if (pending.phishingResistant &&
+          (recoveryCode || !TomSignInPolicies.isPhishingResistant(type))) {
+        throw TomLoginException(
+          'login.error.2fa.phishing-resistant-required',
+          'A sign-in policy requires a phishing-resistant second factor',
+          reason: TomLoginFailure.secondFactorRequired,
+        );
+      }
+
+      // Before the record is touched: a replay of this very token is refused
+      // at the cost of a request. The count itself is the pending record's.
       final fresh = await Tom2FAAttemptStore.resolve().spend(
         Tom2FAAttempt(
           fingerprint: tom2FATokenFingerprint(token.tokenString),
@@ -433,28 +447,46 @@ class TomAuthenticationServer {
         );
       }
 
+      // The attempt is spent before the mechanism is asked anything, as one
+      // compare-and-swap on the shared record: the wrong-code count holds
+      // across nodes, and two answers cannot both spend the last attempt.
+      final spent = await _spendAttempt(pendingStore, pending);
+      final current = Tom2FAChallenge(
+        type: type,
+        hint: challenge.hint,
+        attempt: spent.attempts - 1,
+        attemptsAllowed: spent.attemptsAllowed,
+        expiresAt: spent.expiresAt,
+        clientData: challenge.clientData,
+      );
+      final consumed = current.withConsumedAttempt();
       final context = _contextFor(principal, m);
-      final consumed = challenge.withConsumedAttempt();
-      final accepted = await verify(challenge, context, token);
+      final accepted = await verify(current, context, spent.verificationData);
 
       if (accepted) {
-        final stepUp = token.payload?[TomSessionClaims.stepUpSession];
+        // Used once: of two right answers racing on one challenge, only the
+        // one that takes the record completes the sign-in.
+        if (!await pendingStore.take(spent.tenant, spent.id)) {
+          throw TomLoginException(
+            'login.error.2fa.challenge-already-answered',
+            'This two-factor challenge has already been answered',
+            reason: TomLoginFailure.secondFactorInvalid,
+          );
+        }
         return await _issueTokens(
           principal,
           null,
           m,
           twoFactorSatisfied: true,
-          methods: [
-            ..._methodsOf(token),
-            TomAmr.forSecondFactor(challenge.type),
-          ],
-          stepUpSession: stepUp is String ? stepUp : null,
-          stepUpMethod: challenge.type,
-          pendingFrom: token,
+          methods: [..._methodsOf(token), TomAmr.forSecondFactor(type)],
+          stepUpSession: spent.stepUpSession,
+          stepUpMethod: type,
+          pending: spent,
         );
       }
 
-      if (consumed.isExhausted) {
+      if (spent.isExhausted) {
+        await pendingStore.take(spent.tenant, spent.id);
         throw TomLoginException(
           'login.error.2fa.attempts-exhausted',
           'No two-factor attempts remain',
@@ -462,18 +494,16 @@ class TomAuthenticationServer {
         );
       }
 
-      // Retry: hand back the same challenge with the attempt spent, so the next
-      // submission is counted against a token the client cannot roll back.
-      final stepUp = token.payload?[TomSessionClaims.stepUpSession];
+      // Retry: the same pending sign-in, its attempt spent, under a new token
+      // (the attempt store refuses a replay of the one just answered).
       final retry = await _issueTokens(
         principal,
         null,
         m,
         challenge: consumed,
-        twoFactorVerification: _verificationDataOf(token),
         methods: _methodsOf(token),
-        stepUpSession: stepUp is String ? stepUp : null,
-        pendingFrom: token,
+        stepUpSession: spent.stepUpSession,
+        pending: spent,
       );
       retry.error = 'login.error.2fa.invalid-code';
       retry.loginFailureReason = TomLoginFailure.secondFactorInvalid;
@@ -743,6 +773,11 @@ class TomAuthenticationServer {
     }
     final context = _contextFor(authInfo.principal, m);
     var decision = await Tom2FAPolicy.resolve().decideFor(context);
+    // A user whose source required a second factor, or whose factors are all
+    // of disabled methods, must hold one: enrolled inside the pending sign-in
+    // when none is usable.
+    final owed = await _factorOwed(context, authInfo.principal, decision);
+    if (owed != null) decision = _owedDecision(decision, owed);
     if (required != null) decision = _requiredBy(decision, required);
     if (decision.isSatisfiedWithoutFactor) {
       return _issueTokens(
@@ -1062,9 +1097,9 @@ class TomAuthenticationServer {
   ///
   /// Returns an interim token whose public claims carry the mechanism's
   /// [Tom2FAEnrolmentOffer.clientData] — for TOTP, the secret and the
-  /// `otpauth://` URI the user scans — and whose encrypted section carries the
-  /// whole offer, so [completeTwoFactorEnrolment] can check the typed code
-  /// against material the client could not have edited.
+  /// `otpauth://` URI the user scans. The whole offer is kept in the pending
+  /// sign-in the token names, so [completeTwoFactorEnrolment] — on this node or
+  /// another — checks the typed code against material the client never held.
   ///
   /// Refuses a mechanism that was not in the offer this token was issued with:
   /// the authority for what may be enrolled is the list *the server* named,
@@ -1074,7 +1109,7 @@ class TomAuthenticationServer {
     TomClientJwtToken? enrolmentToken,
   }) async {
     try {
-      final (token, state) = _pendingEnrolment(enrolmentToken);
+      final (token, state, record) = await _pendingEnrolment(enrolmentToken);
 
       final type = m.password.trim();
       if (!state.offeredTypes.contains(type)) {
@@ -1099,13 +1134,41 @@ class TomAuthenticationServer {
       );
       final context = _contextFor(principal, m);
       final offer = await support.beginEnrolment(context);
+      final begun = state.withOffer(offer);
+      // The offer — for a code sent to the delivery target, the code's hash —
+      // goes into the pending record; its attempts start again. The offer
+      // ends with the enrolment window at the latest.
+      final deadline = begun.expiresAt!.isBefore(record.expiresAt)
+          ? begun.expiresAt!
+          : record.expiresAt;
+      final updated = await TomPendingSignInStore.resolve().update(
+        record.copyWith(
+          offer: offer,
+          offerExpiresAt: deadline,
+          attempts: 0,
+          attemptsAllowed: offer.attemptsAllowed,
+        ),
+      );
+      if (updated == null) {
+        throw TomLoginException(
+          'login.error.2fa.enrolment-already-answered',
+          'The pending enrolment changed while it was begun',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
 
       return await _issueTokens(
         principal,
         null,
         m,
-        enrolment: state.withOffer(offer),
-        pendingFrom: token,
+        enrolment: Tom2FAEnrolmentState(
+          offeredTypes: begun.offeredTypes,
+          skippable: begun.skippable,
+          skipSpendsGrace: begun.skipSpendsGrace,
+          offer: offer,
+          expiresAt: deadline,
+        ),
+        pending: updated,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1134,7 +1197,7 @@ class TomAuthenticationServer {
     TomClientJwtToken? enrolmentToken,
   }) async {
     try {
-      final (token, state) = _pendingEnrolment(enrolmentToken);
+      final (token, state, record) = await _pendingEnrolment(enrolmentToken);
 
       final offer = state.offer;
       if (offer == null) {
@@ -1151,21 +1214,12 @@ class TomAuthenticationServer {
           reason: TomLoginFailure.secondFactorInvalid,
         );
       }
-      if (state.isExhausted) {
-        throw TomLoginException(
-          'login.error.2fa.enrolment-attempts-exhausted',
-          'No two-factor enrolment attempts remain',
-          reason: TomLoginFailure.rateLimited,
-        );
-      }
 
-      // The same bound as [authenticatePass2], for the same reason: the count
-      // rides in the token, so without a record of what has been answered a
-      // replay of an earlier offer token buys a fresh allowance. It matters for
-      // the mechanisms whose confirmation is a code sent out of band — an
-      // authenticator app hands the secret to whoever holds the token, so
-      // guessing its code proves nothing, but an emailed code is exactly as
-      // brute-forceable here as a challenge code is there.
+      // As in [authenticatePass2]: a replay of this very token is refused
+      // before the record is touched, and every confirmation spends an
+      // attempt of the pending record's count. It matters for the mechanisms
+      // whose confirmation is a code sent out of band — an emailed code is
+      // exactly as brute-forceable here as a challenge code is there.
       final fresh = await Tom2FAAttemptStore.resolve().spend(
         Tom2FAAttempt(
           fingerprint: tom2FATokenFingerprint(token.tokenString),
@@ -1211,7 +1265,17 @@ class TomAuthenticationServer {
         token,
       );
       final context = _contextFor(principal, m);
-      final consumed = state.withConsumedAttempt();
+      // Spent before the confirmation is checked, on the shared record.
+      final pendingStore = TomPendingSignInStore.resolve();
+      final spent = await _spendAttempt(pendingStore, record);
+      final consumed = Tom2FAEnrolmentState(
+        offeredTypes: state.offeredTypes,
+        skippable: state.skippable,
+        skipSpendsGrace: state.skipSpendsGrace,
+        offer: offer,
+        expiresAt: state.expiresAt,
+        attempt: spent.attempts,
+      );
 
       final Tom2FAEnrolment confirmed;
       try {
@@ -1220,7 +1284,8 @@ class TomAuthenticationServer {
         // The confirmation contract signals every failure by throwing, so a
         // throw here is treated the way a `false` from `verifySubmission` is:
         // one attempt spent, then the same offer handed back.
-        if (consumed.isExhausted) {
+        if (spent.isExhausted) {
+          await pendingStore.take(spent.tenant, spent.id);
           throw TomLoginException(
             'login.error.2fa.enrolment-attempts-exhausted',
             'No two-factor enrolment attempts remain',
@@ -1232,11 +1297,21 @@ class TomAuthenticationServer {
           null,
           m,
           enrolment: consumed,
-          pendingFrom: token,
+          pending: spent,
         );
         retry.error = ex.key;
         retry.loginFailureReason = ex.reason;
         return retry;
+      }
+
+      // Used once: the enrolment completes for the one answer that takes the
+      // pending record.
+      if (!await pendingStore.take(spent.tenant, spent.id)) {
+        throw TomLoginException(
+          'login.error.2fa.enrolment-already-answered',
+          'This two-factor enrolment has already been answered',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
       }
 
       // The user's first factor becomes their primary one, so the next login
@@ -1253,7 +1328,7 @@ class TomAuthenticationServer {
         m,
         twoFactorSatisfied: true,
         methods: [..._methodsOf(token), TomAmr.forSecondFactor(confirmed.type)],
-        pendingFrom: token,
+        pending: spent,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1279,7 +1354,7 @@ class TomAuthenticationServer {
     TomClientJwtToken? enrolmentToken,
   }) async {
     try {
-      final (token, state) = _pendingEnrolment(enrolmentToken);
+      final (token, state, record) = await _pendingEnrolment(enrolmentToken);
       if (!state.skippable) {
         throw TomLoginException(
           'login.error.2fa.enrolment-required',
@@ -1293,6 +1368,18 @@ class TomAuthenticationServer {
       );
       final context = _contextFor(principal, m);
 
+      // Declined once: the pending record is taken.
+      if (!await TomPendingSignInStore.resolve().take(
+        record.tenant,
+        record.id,
+      )) {
+        throw TomLoginException(
+          'login.error.2fa.enrolment-already-answered',
+          'This two-factor enrolment has already been answered',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
+
       if (state.skipSpendsGrace) {
         if (Tom2FAPolicy.resolve() case final Tom2FAGraceAccounting policy) {
           await policy.recordGraceLoginConsumed(context);
@@ -1305,7 +1392,7 @@ class TomAuthenticationServer {
         m,
         twoFactorSatisfied: true,
         methods: _methodsOf(token),
-        pendingFrom: token,
+        pending: record,
       );
     } catch (ex, s) {
       return _failedResult(ex, s);
@@ -1320,9 +1407,8 @@ class TomAuthenticationServer {
   /// enrolment, so presenting one is refused here before any mechanism is
   /// reached. Only a token this server minted while branching a login into
   /// enrolment gets past.
-  (TomClientJwtToken, Tom2FAEnrolmentState) _pendingEnrolment(
-    TomClientJwtToken? presented,
-  ) {
+  Future<(TomClientJwtToken, Tom2FAEnrolmentState, TomPendingSignIn)>
+  _pendingEnrolment(TomClientJwtToken? presented) async {
     final token = presented ?? getFromCurrentZone<TomClientJwtToken>();
     if (token == null) {
       throw TomLoginException(
@@ -1331,18 +1417,44 @@ class TomAuthenticationServer {
         reason: TomLoginFailure.secondFactorInvalid,
       );
     }
-    final state = Tom2FAEnrolmentState.fromClaims(
-      token.payload,
-      token.secretData,
-    );
-    if (state == null) {
+    if (!Tom2FAClaims.isTrue(
+      token.payload?[Tom2FAEnrolmentClaims.pendingEnrolment],
+    )) {
       throw TomLoginException(
         'login.error.2fa.no-enrolment',
         'The presented token carries no pending two-factor enrolment',
         reason: TomLoginFailure.secondFactorInvalid,
       );
     }
-    return (token, state);
+    final principal = TomBearerAuthentication.convertTokenPayloadToPrincipal(
+      token,
+    );
+    final store = TomPendingSignInStore.resolve();
+    final record = await _pendingRecordOf(
+      token,
+      principal,
+      TomPendingStep.enrolment,
+      store,
+    );
+    // The enrolment window: from the accepted password to the confirmed
+    // factor, bounded in time.
+    if (record.isExpired()) {
+      await store.take(record.tenant, record.id);
+      throw TomLoginException(
+        'login.error.2fa.enrolment-expired',
+        'The two-factor enrolment has expired',
+        reason: TomLoginFailure.secondFactorInvalid,
+      );
+    }
+    final state = Tom2FAEnrolmentState(
+      offeredTypes: record.offeredTypes,
+      skippable: record.skippable,
+      skipSpendsGrace: record.skipSpendsGrace,
+      offer: record.offer,
+      expiresAt: record.offerExpiresAt,
+      attempt: record.attempts,
+    );
+    return (token, state, record);
   }
 
   /// Branches the login into enrolment: an interim token offering every
@@ -1417,6 +1529,58 @@ class TomAuthenticationServer {
     ];
   }
 
+  /// Whether the sign-in of [principal] owes a second factor whatever the
+  /// settings ([decision]) say: the mechanisms its source required
+  /// ([TomSourceSecondFactors]), or an empty list when every factor the user
+  /// holds is of a disabled method — one the settings no longer permit or
+  /// this deployment no longer has. `null` when neither holds.
+  Future<List<String>?> _factorOwed(
+    Tom2FAContext context,
+    TomPrincipal principal,
+    Tom2FADecision decision,
+  ) async {
+    final source = await TomSourceSecondFactors.resolve()?.secondFactorsOf(
+      principal,
+    );
+    if (source != null && source.isNotEmpty) return source;
+    final store = Tom2FAEnrolmentStore.resolve();
+    if (store == null) return null;
+    final held = [
+      for (final enrolment in await store.enrolmentsFor(context))
+        if (enrolment.type != TomRecoveryCodes.mechanismType &&
+            enrolment.type != TomKeyRecoveryCodes.mechanismType)
+          enrolment.type,
+    ];
+    if (held.isEmpty) return null;
+    final enabled = _enabledMechanisms(decision);
+    return held.any(enabled.contains) ? null : const [];
+  }
+
+  /// The mechanisms the settings permit and this deployment has — every
+  /// registered one when the settings name none.
+  static List<String> _enabledMechanisms(Tom2FADecision decision) =>
+      decision.allowedMechanisms.isEmpty
+      ? Tom2FARegistry.registeredTypes.toList()
+      : decision.offerableMechanisms;
+
+  /// [decision] made a requirement no grace softens, offering the enabled
+  /// mechanisms, [preferred] first.
+  static Tom2FADecision _owedDecision(
+    Tom2FADecision decision,
+    List<String> preferred,
+  ) {
+    final enabled = _enabledMechanisms(decision);
+    return Tom2FADecision(
+      requirement: Tom2FARequirement.required,
+      allowedMechanisms: [
+        for (final type in preferred)
+          if (enabled.contains(type)) type,
+        for (final type in enabled)
+          if (!preferred.contains(type)) type,
+      ],
+    );
+  }
+
   /// The enrolment to challenge: the one the user nominated, or the first if
   /// none is nominated. [enrolments] must not be empty.
   Tom2FAEnrolment _primaryOf(List<Tom2FAEnrolment> enrolments) =>
@@ -1478,15 +1642,15 @@ class TomAuthenticationServer {
     bool phishingResistantRequired = false,
     bool callouts = true,
     Map<String, Object?>? calloutClaims,
-    TomClientJwtToken? pendingFrom,
+    TomPendingSignIn? pending,
   }) async {
-    // A pass continuing a pending sign-in takes what its interim token
-    // carries: the session kind, a phishing-resistant requirement, whether
-    // callouts are asked.
-    if (pendingFrom != null) {
-      sessionKind = _pendingKindOf(pendingFrom);
-      phishingResistantRequired = _phishingResistantOf(pendingFrom);
-      callouts = _pendingCalloutsOf(pendingFrom);
+    // A pass continuing a pending sign-in takes what its record holds: the
+    // session kind, a phishing-resistant requirement, whether callouts are
+    // asked.
+    if (pending != null) {
+      sessionKind = pending.sessionKind;
+      phishingResistantRequired = pending.phishingResistant;
+      callouts = pending.callouts;
     }
     _bindTenant(principal);
     await _applyStoredTimezone(principal, m);
@@ -1501,7 +1665,8 @@ class TomAuthenticationServer {
       m.clientCountry,
       m.clientLanguage,
       challenge: challenge,
-      twoFactorVerification: twoFactorVerification,
+      // The verification data (a sent code's hash) is kept in the pending
+      // record, not in the token.
       twoFactorSatisfied: twoFactorSatisfied,
     );
 
@@ -1512,9 +1677,9 @@ class TomAuthenticationServer {
       // is no. Set before the enrolment's own claims so neither can be
       // shadowed by the projection's default.
       publicInfo[Tom2FAClaims.requires2FA] = 'true';
+      // The offer's material (a sent code's hash) is kept in the pending
+      // record, not in the token.
       publicInfo.addAll(enrolment.toClaims());
-      final secret = enrolment.secretClaims;
-      if (secret != null) privateInfo.addAll(secret);
     }
 
     final interim = challenge != null || enrolment != null;
@@ -1528,13 +1693,21 @@ class TomAuthenticationServer {
       if (stepUpSession != null) {
         publicInfo[TomSessionClaims.stepUpSession] = stepUpSession;
       }
-      if (sessionKind != TomSessionKind.interactive) {
-        publicInfo[_pendingKindClaim] = sessionKind.name;
-      }
-      if (phishingResistantRequired) {
-        publicInfo[_phishingResistantClaim] = true;
-      }
-      if (!callouts) publicInfo[_noCalloutsClaim] = true;
+      // The token names the pending sign-in; the record — kept where every
+      // node finds it — holds the rest.
+      final record =
+          pending ??
+          await _newPending(
+            principal,
+            challenge: challenge,
+            verificationData: twoFactorVerification,
+            enrolment: enrolment,
+            stepUpSession: stepUpSession,
+            sessionKind: sessionKind,
+            phishingResistant: phishingResistantRequired,
+            callouts: callouts,
+          );
+      publicInfo[TomPendingSignIns.idClaim] = record.id;
     } else if (principal.username != TomUser.guestUsername) {
       final secondFactor =
           twoFactorSatisfied &&
@@ -1684,26 +1857,133 @@ class TomAuthenticationServer {
     return const [TomAmr.password];
   }
 
-  /// The claim an interim token carries the kind of the session its sign-in
-  /// opens in, when not interactive.
-  static const String _pendingKindClaim = 'pending_skind';
-
-  /// The claim an interim token carries a phishing-resistant requirement in.
-  static const String _phishingResistantClaim = 'phishing_resistant';
-
-  /// The claim an interim token carries that its sign-in asks no callout.
-  static const String _noCalloutsClaim = 'no_callouts';
-
-  static TomSessionKind _pendingKindOf(TomClientJwtToken token) {
-    final kind = token.payload?[_pendingKindClaim];
-    return TomSessionKind.parse(kind is String ? kind : null);
+  /// Stores a new pending sign-in for the interim token of [principal]: the
+  /// open [challenge] with its [verificationData], or the [enrolment] bounded
+  /// by the enrolment window; and what the policies decided.
+  Future<TomPendingSignIn> _newPending(
+    TomPrincipal principal, {
+    Tom2FAChallenge? challenge,
+    Map<String, Object?>? verificationData,
+    Tom2FAEnrolmentState? enrolment,
+    String? stepUpSession,
+    required TomSessionKind sessionKind,
+    required bool phishingResistant,
+    required bool callouts,
+  }) async {
+    final now = tomNow();
+    final record = TomPendingSignIn(
+      id: TomPendingSignIns.newId(),
+      tenant: principal.tenant,
+      username: principal.username,
+      step: challenge != null
+          ? TomPendingStep.challenge
+          : TomPendingStep.enrolment,
+      createdAt: now,
+      expiresAt:
+          challenge?.expiresAt ?? now.add(TomPendingSignIns.enrolmentWindow),
+      attempts: challenge?.attempt ?? enrolment?.attempt ?? 0,
+      attemptsAllowed:
+          challenge?.attemptsAllowed ?? enrolment?.offer?.attemptsAllowed ?? 0,
+      challengeType: challenge?.type,
+      verificationData: verificationData ?? const {},
+      offeredTypes: enrolment?.offeredTypes ?? const [],
+      skippable: enrolment?.skippable ?? false,
+      skipSpendsGrace: enrolment?.skipSpendsGrace ?? false,
+      offer: enrolment?.offer,
+      offerExpiresAt: enrolment?.expiresAt,
+      stepUpSession: stepUpSession,
+      sessionKind: sessionKind,
+      phishingResistant: phishingResistant,
+      callouts: callouts,
+    );
+    await TomPendingSignInStore.resolve().insert(record);
+    return record;
   }
 
-  static bool _phishingResistantOf(TomClientJwtToken token) =>
-      token.payload?[_phishingResistantClaim] == true;
+  /// The pending sign-in [token] names for [step], read for [principal]:
+  /// refused when the token names none (`no-challenge`, `no-enrolment`) or the
+  /// record is gone, of another step or of another user (the step's
+  /// already-answered key).
+  static Future<TomPendingSignIn> _pendingRecordOf(
+    TomClientJwtToken token,
+    TomPrincipal principal,
+    TomPendingStep step,
+    TomPendingSignInStore store,
+  ) async {
+    final id = token.payload?[TomPendingSignIns.idClaim];
+    if (id is! String) {
+      if (step == TomPendingStep.enrolment) {
+        throw TomLoginException(
+          'login.error.2fa.no-enrolment',
+          'The presented token names no pending enrolment',
+          reason: TomLoginFailure.secondFactorInvalid,
+        );
+      }
+      throw TomLoginException(
+        'login.error.2fa.no-challenge',
+        'The presented token names no pending challenge',
+        reason: TomLoginFailure.secondFactorInvalid,
+      );
+    }
+    final record = await store.read(principal.tenant, id);
+    if (record == null ||
+        record.step != step ||
+        record.username != principal.username) {
+      _pendingGone(step);
+    }
+    return record;
+  }
 
-  static bool _pendingCalloutsOf(TomClientJwtToken token) =>
-      token.payload?[_noCalloutsClaim] != true;
+  /// [record] with one more attempt spent, by a compare-and-swap that is
+  /// retried while other answers race it: refused when none is left (the
+  /// record is taken) or when it disappeared in between.
+  static Future<TomPendingSignIn> _spendAttempt(
+    TomPendingSignInStore store,
+    TomPendingSignIn record,
+  ) async {
+    var current = record;
+    for (var round = 0; round < 8; round++) {
+      if (current.isExhausted) {
+        await store.take(current.tenant, current.id);
+        if (current.step == TomPendingStep.enrolment) {
+          throw TomLoginException(
+            'login.error.2fa.enrolment-attempts-exhausted',
+            'No enrolment confirmation attempts remain',
+            reason: TomLoginFailure.rateLimited,
+          );
+        }
+        throw TomLoginException(
+          'login.error.2fa.attempts-exhausted',
+          'No two-factor attempts remain',
+          reason: TomLoginFailure.rateLimited,
+        );
+      }
+      final spent = await store.update(
+        current.copyWith(attempts: current.attempts + 1),
+      );
+      if (spent != null) return spent;
+      final again = await store.read(current.tenant, current.id);
+      if (again == null) break;
+      current = again;
+    }
+    _pendingGone(record.step);
+  }
+
+  /// Refuses a pending sign-in that was answered already or has gone.
+  static Never _pendingGone(TomPendingStep step) {
+    if (step == TomPendingStep.enrolment) {
+      throw TomLoginException(
+        'login.error.2fa.enrolment-already-answered',
+        'The pending enrolment has already been answered or has gone',
+        reason: TomLoginFailure.secondFactorInvalid,
+      );
+    }
+    throw TomLoginException(
+      'login.error.2fa.challenge-already-answered',
+      'The pending challenge has already been answered or has gone',
+      reason: TomLoginFailure.secondFactorInvalid,
+    );
+  }
 
   /// The live session the request's token names, or `null` without sessions
   /// or without a `sid`.
@@ -2213,14 +2493,6 @@ class TomAuthenticationServer {
     language: m.clientLanguage,
     country: m.clientCountry,
   );
-
-  /// The adaptor's server-only payload from the interim token's encrypted
-  /// section, or empty when the mechanism stored none (or the token was not
-  /// decrypted).
-  Map<String, Object?> _verificationDataOf(TomClientJwtToken token) {
-    final raw = token.secretData?[Tom2FAClaims.verificationData];
-    return raw is Map ? raw.cast<String, Object?>() : const <String, Object?>{};
-  }
 
   /// Maps a thrown error onto a failed result: a [TomLoginException] surfaces
   /// its stable `key` and its [TomLoginException.reason]; anything else is

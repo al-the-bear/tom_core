@@ -36,8 +36,8 @@ response and its two formats.
 server exception type (e.g. `TomEndpointHandlerException`, `TomCacheException`,
 `MariadbMigrationException`, and `TomLoginException`) subtypes it, so a single
 `on TomServerException catch (e)` clause reaches all of them. It is raised
-directly at eight sites and no others — the `.named(...)` constructors of the
-audit sink, the OAuth state store, the SCIM store, the delivery-report store,
+directly at nine sites and no others — the `.named(...)` constructors of the
+audit sink, the OAuth state store, the pending sign-in store, the SCIM store, the delivery-report store,
 the suppression list, the job store, the lease lock and the scheduler roll call,
 each refusing a data
 source the registry does not hold.

@@ -47,75 +47,76 @@ import 'package:tom_core_server/src/tomserver/authentication/jwks_endpoint.dart'
 import 'package:tom_core_server/src/tomserver/authentication/oauth_endpoints.dart' as prefix41;
 import 'package:tom_core_server/src/tomserver/authentication/oauth_identity.dart' as prefix42;
 import 'package:tom_core_server/src/tomserver/authentication/oauth_tokens.dart' as prefix43;
-import 'package:tom_core_server/src/tomserver/authentication/saml_endpoints.dart' as prefix44;
-import 'package:tom_core_server/src/tomserver/authentication/scim_endpoints.dart' as prefix45;
-import 'package:tom_core_server/src/tomserver/authentication/server_identity_endpoints.dart' as prefix46;
-import 'package:tom_core_server/src/tomserver/authentication/session_sql.dart' as prefix47;
-import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix48;
-import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix49;
-import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix50;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_kek_material.dart' as prefix51;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_key_encryption.dart' as prefix52;
-import 'package:tom_core_server/src/tomserver/authentication/tenant_keys.dart' as prefix53;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix54;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix55;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix56;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_send_limit_sql.dart' as prefix57;
-import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix58;
-import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix59;
-import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix60;
-import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix61;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix62;
-import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix63;
-import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix64;
-import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix65;
-import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix66;
-import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix67;
-import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix68;
-import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix69;
-import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix70;
-import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix71;
-import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix72;
-import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix73;
-import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix74;
-import 'package:tom_core_server/src/tomserver/db_migration/schema_convergence.dart' as prefix75;
-import 'package:tom_core_server/src/tomserver/db_migration/schema_snapshot.dart' as prefix76;
-import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix77;
-import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix78;
-import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix79;
-import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix80;
-import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix81;
-import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix82;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix83;
-import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix84;
-import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix85;
-import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix86;
-import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix87;
-import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix88;
-import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix89;
-import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix90;
-import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix91;
-import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix92;
-import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix93;
-import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix94;
-import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix95;
-import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix96;
-import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix97;
-import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix98;
-import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix99;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix100;
-import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix101;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix102;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix103;
-import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix104;
-import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix105;
-import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix106;
-import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix107;
-import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix108;
-import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix109;
-import 'package:tom_crypto/src/jwt_token.dart' as prefix110;
-import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix111;
-import 'scheduled_job_test.dart' as prefix112;
+import 'package:tom_core_server/src/tomserver/authentication/pending_sign_in_sql.dart' as prefix44;
+import 'package:tom_core_server/src/tomserver/authentication/saml_endpoints.dart' as prefix45;
+import 'package:tom_core_server/src/tomserver/authentication/scim_endpoints.dart' as prefix46;
+import 'package:tom_core_server/src/tomserver/authentication/server_identity_endpoints.dart' as prefix47;
+import 'package:tom_core_server/src/tomserver/authentication/session_sql.dart' as prefix48;
+import 'package:tom_core_server/src/tomserver/authentication/sql_api_key_store.dart' as prefix49;
+import 'package:tom_core_server/src/tomserver/authentication/sql_oauth_state_store.dart' as prefix50;
+import 'package:tom_core_server/src/tomserver/authentication/sql_scim_store.dart' as prefix51;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_kek_material.dart' as prefix52;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_key_encryption.dart' as prefix53;
+import 'package:tom_core_server/src/tomserver/authentication/tenant_keys.dart' as prefix54;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor.dart' as prefix55;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_delivered_code.dart' as prefix56;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_enrolment.dart' as prefix57;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_send_limit_sql.dart' as prefix58;
+import 'package:tom_core_server/src/tomserver/authentication/two_factor_webauthn.dart' as prefix59;
+import 'package:tom_core_server/src/tomserver/authorization/graded_authorization.dart' as prefix60;
+import 'package:tom_core_server/src/tomserver/authorization/principal_delegation.dart' as prefix61;
+import 'package:tom_core_server/src/tomserver/authorization/principal_resource_grant.dart' as prefix62;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_endpoints.dart' as prefix63;
+import 'package:tom_core_server/src/tomserver/authorization/quorum_sql.dart' as prefix64;
+import 'package:tom_core_server/src/tomserver/cache/sql_cache_epochs.dart' as prefix65;
+import 'package:tom_core_server/src/tomserver/cache/sql_invalidation_channel.dart' as prefix66;
+import 'package:tom_core_server/src/tomserver/configuration/base_server_configuration.dart' as prefix67;
+import 'package:tom_core_server/src/tomserver/configuration/feature_flags_server.dart' as prefix68;
+import 'package:tom_core_server/src/tomserver/datasources/datasource_initialization.dart' as prefix69;
+import 'package:tom_core_server/src/tomserver/datasources/mariadb_datasource.dart' as prefix70;
+import 'package:tom_core_server/src/tomserver/datasources/postgres_datasource.dart' as prefix71;
+import 'package:tom_core_server/src/tomserver/datasources/queries.dart' as prefix72;
+import 'package:tom_core_server/src/tomserver/datasources/sql_datasource.dart' as prefix73;
+import 'package:tom_core_server/src/tomserver/db_migration/mariadb_migration_adapter.dart' as prefix74;
+import 'package:tom_core_server/src/tomserver/db_migration/postgres_migration_adapter.dart' as prefix75;
+import 'package:tom_core_server/src/tomserver/db_migration/schema_convergence.dart' as prefix76;
+import 'package:tom_core_server/src/tomserver/db_migration/schema_snapshot.dart' as prefix77;
+import 'package:tom_core_server/src/tomserver/db_migration/sql_migration_adaptor.dart' as prefix78;
+import 'package:tom_core_server/src/tomserver/db_migration/sqlite_migration_adapter.dart' as prefix79;
+import 'package:tom_core_server/src/tomserver/endpoints/file_endpoint.dart' as prefix80;
+import 'package:tom_core_server/src/tomserver/endpoints/idempotency.dart' as prefix81;
+import 'package:tom_core_server/src/tomserver/endpoints/openapi_document_endpoint.dart' as prefix82;
+import 'package:tom_core_server/src/tomserver/export/export_register_sql.dart' as prefix83;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_ledger_sql.dart' as prefix84;
+import 'package:tom_core_server/src/tomserver/file_storage/blob_store_backends.dart' as prefix85;
+import 'package:tom_core_server/src/tomserver/file_storage/database_blob_store.dart' as prefix86;
+import 'package:tom_core_server/src/tomserver/healthcheck/health_check.dart' as prefix87;
+import 'package:tom_core_server/src/tomserver/messaging/delivery_report_endpoint.dart' as prefix88;
+import 'package:tom_core_server/src/tomserver/messaging/inbox.dart' as prefix89;
+import 'package:tom_core_server/src/tomserver/messaging/sql_delivery_report_store.dart' as prefix90;
+import 'package:tom_core_server/src/tomserver/messaging/sql_suppression_list.dart' as prefix91;
+import 'package:tom_core_server/src/tomserver/notifications/notification_preferences_endpoint.dart' as prefix92;
+import 'package:tom_core_server/src/tomserver/object_persistence/crud_repository.dart' as prefix93;
+import 'package:tom_core_server/src/tomserver/object_persistence/entity_lifecycle.dart' as prefix94;
+import 'package:tom_core_server/src/tomserver/object_persistence/field_encryption.dart' as prefix95;
+import 'package:tom_core_server/src/tomserver/object_persistence/mariadb_repository.dart' as prefix96;
+import 'package:tom_core_server/src/tomserver/preferences/preference_default.dart' as prefix97;
+import 'package:tom_core_server/src/tomserver/preferences/user_preference.dart' as prefix98;
+import 'package:tom_core_server/src/tomserver/preferences/user_preferences_endpoints.dart' as prefix99;
+import 'package:tom_core_server/src/tomserver/privacy/subject_keys.dart' as prefix100;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_address_block_store.dart' as prefix101;
+import 'package:tom_core_server/src/tomserver/ratelimit/sql_rate_limiter.dart' as prefix102;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_job_store.dart' as prefix103;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_lease_lock.dart' as prefix104;
+import 'package:tom_core_server/src/tomserver/scheduling/sql_scheduler_nodes.dart' as prefix105;
+import 'package:tom_core_server/src/tomserver/sync/sync.dart' as prefix106;
+import 'package:tom_core_server/src/tomserver/sync/sync_endpoint.dart' as prefix107;
+import 'package:tom_core_server/src/tomserver/tenancy/tenant_registry.dart' as prefix108;
+import 'package:tom_core_server/src/tomserver/transactions/saga.dart' as prefix109;
+import 'package:tom_core_server/src/tomserver/transactions/transaction_recovery.dart' as prefix110;
+import 'package:tom_crypto/src/jwt_token.dart' as prefix111;
+import 'package:tom_reflection/src/reflection/mirrors.dart' as prefix112;
+import 'scheduled_job_test.dart' as prefix113;
 import 'package:tom_core_kernel/src/tom_core_kernel.reflection_segment.dart' as segment0;
 import 'package:tom_core_kernel_base/src/tom_core_kernel_base.reflection_segment.dart' as segment1;
 import 'package:tom_core_server/src/tom_core_server.reflection_segment.dart' as segment2;
@@ -135,7 +136,7 @@ import 'package:tom_reflection/tom_reflection.dart' as r show Reflection;
 final _data = <r.Reflection, r.ReflectorData>{
   const prefix27.TomReflector(): r.ReflectorData(
     <m.TypeMirror>[
-      r.NonGenericClassMirrorImpl<prefix112.NightlyReconciliation>(
+      r.NonGenericClassMirrorImpl<prefix113.NightlyReconciliation>(
         r'NightlyReconciliation',
         r'.NightlyReconciliation',
         134217735,
@@ -147,7 +148,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.NightlyReconciliation() : null},
+        {r'': (bool b) => () => b ? prefix113.NightlyReconciliation() : null},
         0,
         0,
         const <int>[],
@@ -157,7 +158,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.RenamedCleanup>(
+      r.NonGenericClassMirrorImpl<prefix113.RenamedCleanup>(
         r'RenamedCleanup',
         r'.RenamedCleanup',
         134217735,
@@ -169,7 +170,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.RenamedCleanup() : null},
+        {r'': (bool b) => () => b ? prefix113.RenamedCleanup() : null},
         0,
         1,
         const <int>[],
@@ -188,7 +189,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.MonthEndClose>(
+      r.NonGenericClassMirrorImpl<prefix113.MonthEndClose>(
         r'MonthEndClose',
         r'.MonthEndClose',
         134217735,
@@ -200,7 +201,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.MonthEndClose() : null},
+        {r'': (bool b) => () => b ? prefix113.MonthEndClose() : null},
         0,
         2,
         const <int>[],
@@ -210,7 +211,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.QuarterlyReview>(
+      r.NonGenericClassMirrorImpl<prefix113.QuarterlyReview>(
         r'QuarterlyReview',
         r'.QuarterlyReview',
         134217735,
@@ -222,7 +223,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.QuarterlyReview() : null},
+        {r'': (bool b) => () => b ? prefix113.QuarterlyReview() : null},
         0,
         3,
         const <int>[],
@@ -234,7 +235,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.OnInvoiceIssued>(
+      r.NonGenericClassMirrorImpl<prefix113.OnInvoiceIssued>(
         r'OnInvoiceIssued',
         r'.OnInvoiceIssued',
         134217735,
@@ -246,7 +247,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.OnInvoiceIssued() : null},
+        {r'': (bool b) => () => b ? prefix113.OnInvoiceIssued() : null},
         0,
         4,
         const <int>[],
@@ -256,7 +257,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.PlainCommandJob>(
+      r.NonGenericClassMirrorImpl<prefix113.PlainCommandJob>(
         r'PlainCommandJob',
         r'.PlainCommandJob',
         134217735,
@@ -268,7 +269,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         21,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.PlainCommandJob() : null},
+        {r'': (bool b) => () => b ? prefix113.PlainCommandJob() : null},
         0,
         5,
         const <int>[],
@@ -278,7 +279,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.NotAJob>(
+      r.NonGenericClassMirrorImpl<prefix113.NotAJob>(
         r'NotAJob',
         r'.NotAJob',
         134217735,
@@ -290,14 +291,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.NotAJob() : null},
+        {r'': (bool b) => () => b ? prefix113.NotAJob() : null},
         0,
         6,
         const <int>[],
         const <Object>[prefix27.tomReflector],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.NoTriggerJob>(
+      r.NonGenericClassMirrorImpl<prefix113.NoTriggerJob>(
         r'NoTriggerJob',
         r'.NoTriggerJob',
         134217735,
@@ -309,14 +310,14 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.NoTriggerJob() : null},
+        {r'': (bool b) => () => b ? prefix113.NoTriggerJob() : null},
         0,
         7,
         const <int>[],
         const <Object>[prefix27.tomReflector, const prefix17.TomScheduledJob()],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.TwoTriggerJob>(
+      r.NonGenericClassMirrorImpl<prefix113.TwoTriggerJob>(
         r'TwoTriggerJob',
         r'.TwoTriggerJob',
         134217735,
@@ -328,7 +329,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.TwoTriggerJob() : null},
+        {r'': (bool b) => () => b ? prefix113.TwoTriggerJob() : null},
         0,
         8,
         const <int>[],
@@ -341,7 +342,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.BadCronJob>(
+      r.NonGenericClassMirrorImpl<prefix113.BadCronJob>(
         r'BadCronJob',
         r'.BadCronJob',
         134217735,
@@ -353,7 +354,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.BadCronJob() : null},
+        {r'': (bool b) => () => b ? prefix113.BadCronJob() : null},
         0,
         9,
         const <int>[],
@@ -363,7 +364,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.BadCalendarJob>(
+      r.NonGenericClassMirrorImpl<prefix113.BadCalendarJob>(
         r'BadCalendarJob',
         r'.BadCalendarJob',
         134217735,
@@ -375,7 +376,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.BadCalendarJob() : null},
+        {r'': (bool b) => () => b ? prefix113.BadCalendarJob() : null},
         0,
         10,
         const <int>[],
@@ -385,7 +386,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.UnparseableCalendarJob>(
+      r.NonGenericClassMirrorImpl<prefix113.UnparseableCalendarJob>(
         r'UnparseableCalendarJob',
         r'.UnparseableCalendarJob',
         134217735,
@@ -397,7 +398,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.UnparseableCalendarJob() : null},
+        {r'': (bool b) => () => b ? prefix113.UnparseableCalendarJob() : null},
         0,
         11,
         const <int>[],
@@ -407,7 +408,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.NotACommandJob>(
+      r.NonGenericClassMirrorImpl<prefix113.NotACommandJob>(
         r'NotACommandJob',
         r'.NotACommandJob',
         134217735,
@@ -419,7 +420,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         22,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.NotACommandJob() : null},
+        {r'': (bool b) => () => b ? prefix113.NotACommandJob() : null},
         0,
         12,
         const <int>[],
@@ -429,7 +430,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.NeedsCollaboratorsJob>(
+      r.NonGenericClassMirrorImpl<prefix113.NeedsCollaboratorsJob>(
         r'NeedsCollaboratorsJob',
         r'.NeedsCollaboratorsJob',
         134217735,
@@ -442,7 +443,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         {},
         {},
         {
-          r'': (bool b) => (dependency) => b ? prefix112.NeedsCollaboratorsJob(dependency) : null
+          r'': (bool b) => (dependency) => b ? prefix113.NeedsCollaboratorsJob(dependency) : null
         },
         0,
         13,
@@ -453,7 +454,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.BadPolicyJob>(
+      r.NonGenericClassMirrorImpl<prefix113.BadPolicyJob>(
         r'BadPolicyJob',
         r'.BadPolicyJob',
         134217735,
@@ -465,7 +466,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.BadPolicyJob() : null},
+        {r'': (bool b) => () => b ? prefix113.BadPolicyJob() : null},
         0,
         14,
         const <int>[],
@@ -475,7 +476,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.UnsourcedEventJob>(
+      r.NonGenericClassMirrorImpl<prefix113.UnsourcedEventJob>(
         r'UnsourcedEventJob',
         r'.UnsourcedEventJob',
         134217735,
@@ -487,7 +488,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.UnsourcedEventJob() : null},
+        {r'': (bool b) => () => b ? prefix113.UnsourcedEventJob() : null},
         0,
         15,
         const <int>[],
@@ -497,7 +498,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.BlankNameJob>(
+      r.NonGenericClassMirrorImpl<prefix113.BlankNameJob>(
         r'BlankNameJob',
         r'.BlankNameJob',
         134217735,
@@ -509,7 +510,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.BlankNameJob() : null},
+        {r'': (bool b) => () => b ? prefix113.BlankNameJob() : null},
         0,
         16,
         const <int>[],
@@ -519,7 +520,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.ZeroIntervalJob>(
+      r.NonGenericClassMirrorImpl<prefix113.ZeroIntervalJob>(
         r'ZeroIntervalJob',
         r'.ZeroIntervalJob',
         134217735,
@@ -531,7 +532,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.ZeroIntervalJob() : null},
+        {r'': (bool b) => () => b ? prefix113.ZeroIntervalJob() : null},
         0,
         17,
         const <int>[],
@@ -541,7 +542,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.FirstColliding>(
+      r.NonGenericClassMirrorImpl<prefix113.FirstColliding>(
         r'FirstColliding',
         r'.FirstColliding',
         134217735,
@@ -553,7 +554,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.FirstColliding() : null},
+        {r'': (bool b) => () => b ? prefix113.FirstColliding() : null},
         0,
         18,
         const <int>[],
@@ -563,7 +564,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         ],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix112.SecondColliding>(
+      r.NonGenericClassMirrorImpl<prefix113.SecondColliding>(
         r'SecondColliding',
         r'.SecondColliding',
         134217735,
@@ -575,7 +576,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         20,
         {},
         {},
-        {r'': (bool b) => () => b ? prefix112.SecondColliding() : null},
+        {r'': (bool b) => () => b ? prefix113.SecondColliding() : null},
         0,
         19,
         const <int>[],
@@ -1311,7 +1312,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.NonGenericClassMirrorImpl<prefix110.TomClientJwtToken>(
+      r.NonGenericClassMirrorImpl<prefix111.TomClientJwtToken>(
         r'TomClientJwtToken',
         r'.TomClientJwtToken',
         134217735,
@@ -1325,16 +1326,16 @@ final _data = <r.Reflection, r.ReflectorData>{
         const <int>[569, 574],
         22,
         {
-          r'globalSettingShowContentInToString': () => prefix110.TomClientJwtToken.globalSettingShowContentInToString
+          r'globalSettingShowContentInToString': () => prefix111.TomClientJwtToken.globalSettingShowContentInToString
         },
         {
-          r'globalSettingShowContentInToString=': (dynamic value) => prefix110.TomClientJwtToken.globalSettingShowContentInToString = value
+          r'globalSettingShowContentInToString=': (dynamic value) => prefix111.TomClientJwtToken.globalSettingShowContentInToString = value
         },
         {
           r'': (bool b) => (
             token,
             {signingConfiguration, decrypt = true}
-          ) => b ? prefix110.TomClientJwtToken(
+          ) => b ? prefix111.TomClientJwtToken(
             token,
             decrypt: decrypt,
             signingConfiguration: signingConfiguration
@@ -1716,7 +1717,7 @@ final _data = <r.Reflection, r.ReflectorData>{
         const [],
         null
       ),
-      r.GenericClassMirrorImpl<prefix111.ClassMirror>(
+      r.GenericClassMirrorImpl<prefix112.ClassMirror>(
         r'ClassMirror',
         r'tom_reflection.mirrors.ClassMirror',
         134218247,
@@ -16821,26 +16822,26 @@ final _data = <r.Reflection, r.ReflectorData>{
       )
     ],
     <Type>[
-      prefix112.NightlyReconciliation,
-      prefix112.RenamedCleanup,
-      prefix112.MonthEndClose,
-      prefix112.QuarterlyReview,
-      prefix112.OnInvoiceIssued,
-      prefix112.PlainCommandJob,
-      prefix112.NotAJob,
-      prefix112.NoTriggerJob,
-      prefix112.TwoTriggerJob,
-      prefix112.BadCronJob,
-      prefix112.BadCalendarJob,
-      prefix112.UnparseableCalendarJob,
-      prefix112.NotACommandJob,
-      prefix112.NeedsCollaboratorsJob,
-      prefix112.BadPolicyJob,
-      prefix112.UnsourcedEventJob,
-      prefix112.BlankNameJob,
-      prefix112.ZeroIntervalJob,
-      prefix112.FirstColliding,
-      prefix112.SecondColliding,
+      prefix113.NightlyReconciliation,
+      prefix113.RenamedCleanup,
+      prefix113.MonthEndClose,
+      prefix113.QuarterlyReview,
+      prefix113.OnInvoiceIssued,
+      prefix113.PlainCommandJob,
+      prefix113.NotAJob,
+      prefix113.NoTriggerJob,
+      prefix113.TwoTriggerJob,
+      prefix113.BadCronJob,
+      prefix113.BadCalendarJob,
+      prefix113.UnparseableCalendarJob,
+      prefix113.NotACommandJob,
+      prefix113.NeedsCollaboratorsJob,
+      prefix113.BadPolicyJob,
+      prefix113.UnsourcedEventJob,
+      prefix113.BlankNameJob,
+      prefix113.ZeroIntervalJob,
+      prefix113.FirstColliding,
+      prefix113.SecondColliding,
       prefix17.TomJobBase,
       prefix10.TomCommand,
       Object,
@@ -16862,7 +16863,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix2.Random,
       Iterator,
       prefix5.Request,
-      prefix110.TomClientJwtToken,
+      prefix111.TomClientJwtToken,
       prefix29.TomPrincipal,
       Duration,
       prefix6.Response,
@@ -16871,14 +16872,14 @@ final _data = <r.Reflection, r.ReflectorData>{
       prefix28.TomAuthState,
       StackTrace,
       prefix4.IResultSet,
-      prefix111.ClassMirror,
+      prefix112.ClassMirror,
       prefix0.Stream,
       prefix0.FutureOr,
       prefix16.TomJobRunState,
       const m.TypeValue<Map<String, Object?>>().type,
       Uri,
       const m.TypeValue<Map<String, Object>>().type,
-      prefix110.TomJwtConfiguration,
+      prefix111.TomJwtConfiguration,
       prefix3.JWT,
       const m.TypeValue<Map<String, dynamic>>().type,
       prefix29.TomAccessControlInformation,
@@ -16948,13 +16949,13 @@ final _data = <r.Reflection, r.ReflectorData>{
       const r.FakeType(r'dart.core.Map<T, V>'),
       const r.FakeType(r'dart.core.Map<T, T>'),
       Function,
-      const m.TypeValue<prefix111.ClassMirror<dynamic>>().type,
-      const m.TypeValue<List<prefix111.ClassMirror<dynamic>>>().type,
-      prefix111.DeclarationMirror,
-      const m.TypeValue<Map<String, prefix111.DeclarationMirror>>().type,
-      prefix111.MethodMirror,
-      const m.TypeValue<Map<String, prefix111.MethodMirror>>().type,
-      const m.TypeValue<prefix111.ClassMirror<dynamic>>().type,
+      const m.TypeValue<prefix112.ClassMirror<dynamic>>().type,
+      const m.TypeValue<List<prefix112.ClassMirror<dynamic>>>().type,
+      prefix112.DeclarationMirror,
+      const m.TypeValue<Map<String, prefix112.DeclarationMirror>>().type,
+      prefix112.MethodMirror,
+      const m.TypeValue<Map<String, prefix112.MethodMirror>>().type,
+      const m.TypeValue<prefix112.ClassMirror<dynamic>>().type,
       const r.FakeType(r'tom_reflection.mirrors.ClassMirror<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
       const r.FakeType(r'dart.async.Stream<T>'),
@@ -17038,7 +17039,7 @@ final _data = <r.Reflection, r.ReflectorData>{
       const m.TypeValue<void Function(
         void Function(prefix7.StreamChannel<List<int>>)
       )>().type,
-      prefix110.TomJwtConfiguration,
+      prefix111.TomJwtConfiguration,
       prefix29.TomClientLimitsInformation,
       prefix29.TomAccessControlInformation,
       prefix29.TomUser,

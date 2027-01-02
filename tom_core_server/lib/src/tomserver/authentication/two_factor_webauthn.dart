@@ -68,7 +68,7 @@ class TomWebAuthn2FAService
   /// The `clientData` key the creation or request options travel under.
   static const String optionsKey = 'publicKey';
 
-  /// The key the issued challenge is kept under in the encrypted half.
+  /// The key the issued challenge is kept under in the pending sign-in.
   static const String challengeKey = 'challenge';
 
   /// The keys of an enrolment's `secretData`.
