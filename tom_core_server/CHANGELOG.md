@@ -1,3 +1,22 @@
+## 1.57.0
+
+### Added — IP location and anonymizing-network lookup for sign-in risk signals
+
+- **`TomIpLocations`** (`authentication/ip_location.dart`): where an IP
+  address is — country, continent, subdivision, city, coordinates with the
+  accuracy radius, time zone. The reference `TomMmdbIpLocations` reads a local
+  MaxMind DB file (DB-IP Lite, or a replacement of the same format) into
+  memory with `TomMmdbReader` (format 2.0) and reads it again when the file
+  changes, without a restart; no network call per lookup.
+- **`TomAnonymizingNetworks`** (`authentication/anonymizing_networks.dart`):
+  whether an address is on a Tor exit, VPN, proxy or hosting list. The lists
+  are fetched through the outbound HTTP client by a cluster job
+  (`refreshJobDefinition`) into a blob store, or imported offline, and held in
+  memory per node, read again at an interval.
+- **`TomSignInAttempt.addressSignals()`** and `TomAddressSignals`: both signals
+  of the sign-in's client address (the forwarded one behind the trusted
+  proxies) for a sign-in policy.
+
 ## 1.56.0
 
 ### Added — the key set under each issuer, and the sample

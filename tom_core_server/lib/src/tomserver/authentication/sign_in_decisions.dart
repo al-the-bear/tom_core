@@ -29,6 +29,7 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import '../audit/audit_record.dart';
 import '../audit/audit_trail.dart';
 import '../ratelimit/rate_limit.dart';
+import 'anonymizing_networks.dart';
 import 'sessions.dart';
 
 // ---------------------------------------------------------------------------
@@ -75,6 +76,14 @@ class TomSignInAttempt {
 
   /// The request's client address ([TomSignInPolicies.addressOf]), or `null`.
   final String? address;
+
+  /// The risk signals of [address] — where it is and whether it is on an
+  /// anonymizing-network list, from the installed `TomIpLocations` and
+  /// [TomAnonymizingNetworks] — or `null` without an address.
+  Future<TomAddressSignals?> addressSignals() async {
+    final of = address;
+    return of == null ? null : TomAddressSignals.of(of);
+  }
 
   /// The HTTP request, from which a policy reads what identifies the device
   /// (its own cookie or header); `null` outside a request.

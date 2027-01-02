@@ -193,6 +193,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSignInBlocked` | final class | Blocked: `login.error.signin.blocked`. |
 | `TomSignInSecondFactorRequired` | final class | A (phishing-resistant) second factor required. |
 | `TomSignInPolicy` | abstract interface class | The sign-in decision point: the application's sign-in policies. |
+| `TomIpLocations` · `TomMmdbIpLocations` · `TomIpLocation` · `TomIpLocationException` | abstract interface class / class | Where an IP address is: country and approximate place from a local MaxMind DB file, reloaded when it changes. |
+| `TomMmdbReader` · `TomMmdbMetadata` | class | A MaxMind DB file (format 2.0) in memory, and its metadata. |
+| `TomAnonymizingNetworks` · `TomAnonymizingNetworkList` · `TomAnonymizingNetworkSource` · `TomAnonymizingNetworkHit` · `TomAnonymizingNetworkKind` | class / enum | The anonymizing-network lists (Tor exits, VPNs, proxies): fetched by a cluster job or imported, held per node. |
+| `TomAddressSignals` | class | An address's location and anonymizing-network hit, for a sign-in policy. |
 | `TomSignInPolicies` | abstract final class | How the framework asks the decision point and applies its answer. |
 | `TomCalloutStage` | enum | Where a callout is asked: sign-in, token issuance, organization switch. |
 | `TomCalloutRequest` | class | What the callouts are asked about. |
@@ -1719,6 +1723,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAddressRangeException` | Rate Limiting |
 | `TomAddressRefusal` | Rate Limiting |
 | `TomAddressRefusalReason` | Rate Limiting |
+| `TomAddressSignals` | Authentication |
 | `TomAesGcm` | Object Persistence |
 | `TomAesKeyEncryptionKey` | Object Persistence |
 | `TomAggregate` | Object Persistence |
@@ -1727,6 +1732,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAnnotationAnalyzer` | Object Persistence |
 | `TomAnnotationAnalyzerException` | Object Persistence |
 | `TomAnnotationAnalyzerSyntaxException` | Object Persistence |
+| `TomAnonymizingNetworkHit` | Authentication |
+| `TomAnonymizingNetworkKind` | Authentication |
+| `TomAnonymizingNetworkList` | Authentication |
+| `TomAnonymizingNetworks` | Authentication |
+| `TomAnonymizingNetworkSource` | Authentication |
 | `TomApiEndpointImplementation` | Endpoints |
 | `TomApiImplementation` | Endpoints |
 | `TomApiKey` | Authentication |
@@ -2129,6 +2139,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomInvalidationKind` | Cache |
 | `TomInvalidationLog` | Cache |
 | `tomInvalidationTopic` | Cache |
+| `TomIpLocation` | Authentication |
+| `TomIpLocationException` | Authentication |
+| `TomIpLocations` | Authentication |
 | `TomIssuedApiKey` | Authentication |
 | `TomItemAuthority` | Item Authorization |
 | `TomItemAuthorityConnection` | Item Authorization |
@@ -2255,6 +2268,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMimeEncoder` | Messaging |
 | `tomMimeLineEnding` | Messaging |
 | `tomMimeMaxLineLength` | Messaging |
+| `TomMmdbIpLocations` | Authentication |
+| `TomMmdbMetadata` | Authentication |
+| `TomMmdbReader` | Authentication |
 | `TomMultipartForm` | Endpoints |
 | `TomMutualTls` | Server |
 | `TomMutualTlsClientFactory` | Server |

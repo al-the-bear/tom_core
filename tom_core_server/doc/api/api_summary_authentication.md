@@ -306,6 +306,18 @@ they are held to.
   - [TomSignInSecondFactorRequired](#tomsigninsecondfactorrequired)
   - [TomSignInPolicy](#tomsigninpolicy)
   - [TomSignInPolicies](#tomsigninpolicies)
+  - [TomIpLocationException](#tomiplocationexception)
+  - [TomIpLocation](#tomiplocation)
+  - [TomMmdbMetadata](#tommmdbmetadata)
+  - [TomMmdbReader](#tommmdbreader)
+  - [TomIpLocations](#tomiplocations)
+  - [TomMmdbIpLocations](#tommmdbiplocations)
+  - [TomAnonymizingNetworkKind](#tomanonymizingnetworkkind)
+  - [TomAnonymizingNetworkSource](#tomanonymizingnetworksource)
+  - [TomAnonymizingNetworkHit](#tomanonymizingnetworkhit)
+  - [TomAnonymizingNetworkList](#tomanonymizingnetworklist)
+  - [TomAnonymizingNetworks](#tomanonymizingnetworks)
+  - [TomAddressSignals](#tomaddresssignals)
   - [TomCalloutStage](#tomcalloutstage)
   - [TomCalloutRequest](#tomcalloutrequest)
   - [TomCalloutAnswer](#tomcalloutanswer)
@@ -364,6 +376,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/server_self_login.dart`,
 `lib/src/tomserver/authentication/sign_in_organization.dart`,
 `lib/src/tomserver/authentication/sign_in_decisions.dart`,
+`lib/src/tomserver/authentication/ip_location.dart`,
+`lib/src/tomserver/authentication/anonymizing_networks.dart`,
 `lib/src/tomserver/authentication/oauth_provider.dart`,
 `lib/src/tomserver/authentication/oauth_flow.dart`,
 `lib/src/tomserver/authentication/oauth_id_token.dart`,
@@ -9739,6 +9753,7 @@ What the decision point is asked about. In
 | --- | --- | --- |
 | `TomSignInAttempt` | `const TomSignInAttempt({required TomSignInStage stage, required String username, TomPrincipal? principal, String? address, Request? request, TomSessionRecord? session, TomSessionKind kind = TomSessionKind.interactive, String? client, String? application})` | An attempt. |
 | `stage` · `username` · `principal` · `address` · `request` · `session` · `kind` · `client` · `application` | `final` | Where it is asked, the account, the principal when known, the client address, the request (the policy reads the device from it), the session at a refresh or a single sign-on, the session kind, the client and the application. |
+| `addressSignals` | `Future<TomAddressSignals?> addressSignals()` | The risk signals of `address` — its location (`TomIpLocations`) and the anonymizing-network list it is on (`TomAnonymizingNetworks`) — or `null` without an address. |
 
 ### TomSignInDecision
 
@@ -9822,6 +9837,209 @@ How the framework asks the decision point and applies its answer. In
 | `decide` | `static Future<TomSignInDecision> decide(TomSignInAttempt attempt)` | The decision: allowed with no policy installed; a block audited. |
 | `checkSession` | `static Future<TomSignInDecision> checkSession(TomSessionRecord session, TomSignInStage stage, {Request? request, TomPrincipal? principal, TomSessions? sessions})` | The decision at a refresh or a single sign-on: allowed (also when a required factor is met, the address recorded), blocked, or the requirement the session does not meet. |
 | `checkSingleSignOn` | `static Future<TomSignInDecision> checkSingleSignOn(String? sessionId, {Request? request, TomSessions? sessions})` | The decision at a single sign-on, asked only from another address than the session's. |
+
+### TomIpLocationException
+
+```dart
+class TomIpLocationException extends TomServerException
+```
+
+An IP location database could not be read, or an address could not be
+parsed: `ip_location.mmdb.invalid` (not a MaxMind DB, with `reason`),
+`ip_location.mmdb.missing` (no file at `path`), `ip_location.address.invalid`
+(text that is no IP address). In `authentication/ip_location.dart`.
+
+### TomIpLocation
+
+```dart
+class TomIpLocation
+```
+
+Where an address is, as the database answers it; every field it does not
+carry is `null`. In `authentication/ip_location.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomIpLocation` | `const TomIpLocation({String? countryCode, String? countryName, String? continentCode, String? subdivision, String? city, double? latitude, double? longitude, int? accuracyRadiusKm, String? timeZone})` | A location. |
+| `fromRecord` | `factory TomIpLocation.fromRecord(Map<String, Object?> record)` | A location from a record of the GeoIP2 / DB-IP City layout (`country` — else `registered_country` —, `continent`, `subdivisions`, `city`, `location`), the English names. |
+| `countryCode` · `countryName` · `continentCode` · `subdivision` · `city` | `final String?` | The ISO 3166-1 alpha-2 code, the country's name, the continent's code, the first subdivision's name, the city's name. |
+| `latitude` · `longitude` | `final double?` | The approximate coordinates. |
+| `accuracyRadiusKm` | `final int?` | The radius around them the address is likely within, in kilometres. |
+| `timeZone` | `final String?` | The IANA time zone. |
+
+### TomMmdbMetadata
+
+```dart
+class TomMmdbMetadata
+```
+
+The metadata of a MaxMind DB file. In `authentication/ip_location.dart`.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `nodeCount` | `int` | The nodes of the search tree. |
+| `recordSize` | `int` | 24, 28 or 32 bits. |
+| `ipVersion` | `int` | 4 or 6. |
+| `databaseType` | `String` | e.g. `DBIP-City-Lite`. |
+| `buildEpoch` | `DateTime` | When the database was built. |
+| `languages` | `List<String>` | The languages of its names. |
+| `description` | `Map<String, String>` | Its descriptions by language. |
+
+### TomMmdbReader
+
+```dart
+class TomMmdbReader
+```
+
+A MaxMind DB file (format 2.0) in memory: the search tree over the address
+bits (24-, 28- and 32-bit records; IPv4 under `::/96` of an IPv6 tree) and the
+data section with every data type and pointers. In
+`authentication/ip_location.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `fromBytes` | `factory TomMmdbReader.fromBytes(Uint8List bytes)` | Reads a whole file; `ip_location.mmdb.invalid` when it is none. |
+| `open` | `static Future<TomMmdbReader> open(String path)` | Reads the file at `path`. |
+| `metadata` | `final TomMmdbMetadata metadata` | Its metadata. |
+| `lookup` | `Object? lookup(String address)` | The record held for an IPv4 or IPv6 address, or `null`; `ip_location.address.invalid` for text that is no address. |
+
+### TomIpLocations
+
+```dart
+abstract interface class TomIpLocations
+```
+
+Where IP addresses are, as the installation answers it; a bean. In
+`authentication/ip_location.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `locate` | `Future<TomIpLocation?> locate(String address)` | Where `address` is, or `null`. |
+| `resolve` | `static TomIpLocations? resolve()` | The installed service, or `null`. |
+
+### TomMmdbIpLocations
+
+```dart
+class TomMmdbIpLocations implements TomIpLocations
+```
+
+The reference: the MaxMind DB file at `path` (DB-IP Lite, or a replacement of
+the same format) read into memory, no network call per lookup. At most every
+`checkInterval` a lookup compares the file's modification time and size and
+reads it again when either changed, so a replaced file is used without a
+restart; a file that cannot be read again keeps the copy in memory, logged. In
+`authentication/ip_location.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomMmdbIpLocations` | `TomMmdbIpLocations(String path, {Duration checkInterval = const Duration(seconds: 30)})` | Locations from the file at `path`. |
+| `path` · `checkInterval` | `final` | The file, and how often a lookup checks it. |
+| `metadata` | `TomMmdbMetadata? get metadata` | The metadata of the file in memory. |
+| `reload` | `Future<void> reload()` | Reads the file now; `ip_location.mmdb.missing` or `ip_location.mmdb.invalid`. |
+| `locate` | `Future<TomIpLocation?> locate(String address)` | *(override)* The location, the file read first when due. |
+
+### TomAnonymizingNetworkKind
+
+What kind of anonymizing network a list names. In
+`authentication/anonymizing_networks.dart`.
+
+| Value | Meaning |
+| --- | --- |
+| `tor` | Tor exit nodes. |
+| `vpn` | VPN endpoints. |
+| `proxy` | Open or commercial proxies (also what an unknown name parses as). |
+| `hosting` | Hosting and data-centre ranges. |
+
+- `static TomAnonymizingNetworkKind parse(String? name)` — the kind named `name`, `proxy` for an unknown one.
+
+### TomAnonymizingNetworkSource
+
+```dart
+class TomAnonymizingNetworkSource
+```
+
+One list to fetch: `name`, `kind`, and the `uri` answering it as text — one
+address or CIDR range per line, `#` starting a comment (the shape of the Tor
+Project's bulk exit list). In `authentication/anonymizing_networks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomAnonymizingNetworkSource` | `const TomAnonymizingNetworkSource({required String name, required TomAnonymizingNetworkKind kind, required Uri uri})` | A source. |
+| `name` · `kind` · `uri` | `final` | The list's name, what it names, where it is fetched from. |
+
+### TomAnonymizingNetworkHit
+
+```dart
+class TomAnonymizingNetworkHit
+```
+
+An address found on a list. In `authentication/anonymizing_networks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomAnonymizingNetworkHit` | `const TomAnonymizingNetworkHit(String list, TomAnonymizingNetworkKind kind)` | A hit. |
+| `list` · `kind` | `final` | The list's name and what it names. |
+
+### TomAnonymizingNetworkList
+
+```dart
+class TomAnonymizingNetworkList
+```
+
+A list in memory: its ranges per address family, sorted and merged, looked up
+by binary search; an IPv4-mapped IPv6 address is looked up as IPv4. In
+`authentication/anonymizing_networks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `parse` | `factory TomAnonymizingNetworkList.parse(String name, TomAnonymizingNetworkKind kind, String text, {DateTime? fetchedAt})` | Parses one address or CIDR range per line, `#` comments; other lines skipped. |
+| `name` · `kind` · `fetchedAt` · `entryCount` | `final` | The list's name, kind, when it was fetched, how many entries it was read from. |
+| `contains` | `bool contains(String address)` | Whether `address` is on it. |
+
+### TomAnonymizingNetworks
+
+```dart
+class TomAnonymizingNetworks
+```
+
+The installation's anonymizing-network lists; a bean. `refresh` fetches every
+source through the outbound HTTP client (`TomResilientClient`, with the
+installed proxy and address guard) and writes it to `store` under
+`<prefix><name>.txt` with an index `<prefix>index.json` — once for the cluster,
+by `refreshJobDefinition`; `import` writes a list obtained otherwise. Each node
+holds the lists in memory and reads the store again at most every
+`reloadInterval`. In `authentication/anonymizing_networks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomAnonymizingNetworks` | `TomAnonymizingNetworks({required TomBlobStore store, List<TomAnonymizingNetworkSource> sources = const [], http.Client? client, String prefix = 'anonymizing-networks/', Duration reloadInterval = const Duration(minutes: 10)})` | The lists of `sources`, kept in `store`. |
+| `store` · `sources` · `prefix` · `reloadInterval` | `final` | The shared store, the lists to fetch, the key prefix, how often a node reads the store again. |
+| `resolve` | `static TomAnonymizingNetworks? resolve()` | The installed lists, or `null`. |
+| `lists` | `List<TomAnonymizingNetworkList> get lists` | The lists in this node's memory. |
+| `lookup` | `Future<TomAnonymizingNetworkHit?> lookup(String address)` | The first list `address` is on, or `null`; the store read again when due (a store that does not answer keeps the lists, logged). |
+| `isAnonymizing` | `Future<bool> isAnonymizing(String address)` | Whether it is on any list. |
+| `load` | `Future<void> load()` | Reads every list of the store's index into memory. |
+| `refresh` | `Future<Map<String, int>> refresh()` | Fetches every source and writes it; answers the entries per list written. A source that fails keeps what the store held. |
+| `import` | `Future<int> import(String name, TomAnonymizingNetworkKind kind, String text)` | Writes a list to the store and into memory; answers its entries. |
+| `refreshJobDefinition` | `TomJobDefinition refreshJobDefinition({String name = 'tom.authentication.anonymizing_networks.refresh', TomSchedule? schedule})` | A job running `refresh` (default every six hours) for a `TomScheduler`. |
+
+### TomAddressSignals
+
+```dart
+class TomAddressSignals
+```
+
+The risk signals of an address for a sign-in policy: its location (the
+installed `TomIpLocations`) and the list it is on (the installed
+`TomAnonymizingNetworks`). In `authentication/anonymizing_networks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomAddressSignals` | `const TomAddressSignals(String address, TomIpLocation? location, TomAnonymizingNetworkHit? anonymizing)` | The signals. |
+| `address` · `location` · `anonymizing` | `final` | The address, where it is, the list it is on — `null` when no service is installed or nothing is known. |
+| `of` | `static Future<TomAddressSignals> of(String address)` | Reads them from the installed services. |
 
 ### TomCalloutStage
 

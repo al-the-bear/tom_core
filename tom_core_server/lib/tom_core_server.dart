@@ -68,6 +68,8 @@ export 'src/tomserver/authentication/oauth_provider.dart';
 export 'src/tomserver/authentication/oauth_state_sql.dart';
 export 'src/tomserver/authentication/oauth_tokens.dart';
 export 'src/tomserver/authentication/upstream_second_factor.dart';
+export 'src/tomserver/authentication/ip_location.dart';
+export 'src/tomserver/authentication/anonymizing_networks.dart';
 export 'src/tomserver/authentication/passkey_sign_in.dart';
 export 'src/tomserver/authentication/protocol_state.dart';
 export 'src/tomserver/authentication/password_peppers.dart';
