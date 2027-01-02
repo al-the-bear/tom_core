@@ -574,6 +574,10 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPlainTextSamlErrorPages` | class | The reference error pages: a plain-text `400` naming the key. |
 | `TomSamlNameIdSecrets` | abstract interface class | The secret a tenant's persistent NameIDs are derived under. |
 | `TomDerivedSamlNameIdSecrets` | class | The reference secrets, derived per tenant from one installation secret. |
+| `TomSamlSingleLogout` | class | The identity provider's single logout service: SP- and IdP-initiated, front-channel, both bindings. |
+| `TomSamlLogoutMessages` | abstract final class | The `LogoutRequest` and `LogoutResponse` documents of single logout. |
+| `TomSamlCurrentSession` | typedef | The application's lookup of a browser's session. |
+| `tomSamlPartialLogout` | constant | SAML 2.0's `PartialLogout` second-level status code. |
 | `TomJwe` | abstract final class | JSON Web Encryption, `RSA-OAEP-256` and `A256GCM`. |
 | `TomJweException` | class | A JWE that cannot be made or opened (extends `TomServerException`). |
 | `TomApplicationEncryptionKeys` | abstract interface class | The applications' encryption keys. |
@@ -2591,6 +2595,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlAuthnContext` | Authentication |
 | `TomSamlCertificates` | Authentication |
 | `TomSamlClaimsProvider` | Authentication |
+| `TomSamlCurrentSession` | Authentication |
 | `TomSamlEndpoint` | Authentication |
 | `TomSamlErrorPages` | Authentication |
 | `TomSamlEvent` | Authentication |
@@ -2603,12 +2608,14 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlIdentityProviderSwitch` | Authentication |
 | `TomSamlIdpMetadata` | Authentication |
 | `TomSamlKeyPair` | Authentication |
+| `TomSamlLogoutMessages` | Authentication |
 | `TomSamlMessageKind` | Authentication |
 | `TomSamlNameIdFormat` | Authentication |
 | `TomSamlNameIds` | Authentication |
 | `TomSamlNameIdSecrets` | Authentication |
 | `TomSamlNames` | Authentication |
 | `TomSamlOperations` | Authentication |
+| `tomSamlPartialLogout` | Authentication |
 | `TomSamlParticipant` | Authentication |
 | `TomSamlParticipants` | Authentication |
 | `TomSamlProviderConfig` | Authentication |
@@ -2624,6 +2631,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlSigningCredential` | Authentication |
 | `TomSamlSignOnRefusal` | Authentication |
 | `TomSamlSignOnResponse` | Authentication |
+| `TomSamlSingleLogout` | Authentication |
 | `TomSamlSingleSignOn` | Authentication |
 | `TomSamlStatus` | Authentication |
 | `TomSamlStatusRefusal` | Authentication |

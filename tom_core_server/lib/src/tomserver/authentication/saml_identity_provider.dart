@@ -32,7 +32,9 @@ import '../ratelimit/rate_limit_operations.dart';
 import 'authorization_server_hooks.dart';
 import 'protocol_state.dart';
 import 'saml_identity_provider_hooks.dart';
+import 'saml_single_logout.dart';
 import 'saml_single_sign_on.dart';
+import 'sessions.dart';
 import 'saml_provider.dart';
 import 'saml_tenant_keys.dart';
 import 'saml_xml_signature.dart';
@@ -58,7 +60,10 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
     TomProtocolStateStore? protocolState,
     this.clockSkew = const Duration(seconds: 60),
     this.requestLifetime = const Duration(minutes: 5),
-  }) : protocolState = protocolState ?? TomMemoryProtocolStateStore(),
+    TomSessions? sessions,
+    this.logoutLifetime = const Duration(minutes: 10),
+  }) : _sessions = sessions,
+       protocolState = protocolState ?? TomMemoryProtocolStateStore(),
        serviceProviders =
            serviceProviders ?? TomMemorySamlServiceProviderRegistry(),
        protocolSwitch = protocolSwitch ?? TomStaticSamlIdentityProviderSwitch(),
@@ -73,6 +78,7 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
     'sso': 'saml/sso',
     'slo': 'saml/slo',
     'start': 'saml/start',
+    'logout': 'saml/logout',
   };
 
   /// The content type of SAML metadata (SAML Metadata 2.0, appendix A).
@@ -130,6 +136,16 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
   /// How long after its `IssueInstant` a request is answered.
   final Duration requestLifetime;
 
+  final TomSessions? _sessions;
+
+  /// The sessions single logout ends: the ones given, else the installed
+  /// `TomSessions.current`; `null`: single logout ends none (the
+  /// application's own sign-out does).
+  TomSessions? get sessions => _sessions ?? TomSessions.current;
+
+  /// How long a single logout waits for each provider's answer.
+  final Duration logoutLifetime;
+
   @override
   String get name => featureName;
 
@@ -147,6 +163,19 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
             TomSamlSingleSignOn(this).handle(request, segment),
       );
     }
+    for (final method in ['GET', 'POST']) {
+      router.add(
+        method,
+        '/t/<segment>/${paths['slo']}',
+        (Request request, String segment) =>
+            TomSamlSingleLogout(this).handle(request, segment),
+      );
+    }
+    router.get(
+      '/t/<segment>/${paths['logout']}',
+      (Request request, String segment) =>
+          TomSamlSingleLogout(this).signOut(request, segment),
+    );
     router.get(
       '/t/<segment>/${paths['start']}/<provider>',
       (Request request, String segment, String provider) =>
@@ -186,6 +215,65 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
             },
           },
         },
+    },
+    '/t/{segment}/${paths['slo']}': {
+      for (final method in ['get', 'post'])
+        method: {
+          'operationId': '${TomSamlOperations.singleLogout}_$method',
+          'summary':
+              'The single logout service: a LogoutRequest or LogoutResponse '
+              'by the ${method == 'get' ? 'HTTP-Redirect' : 'HTTP-POST'} '
+              'binding.',
+          'parameters': [_segment],
+          'responses': {
+            '200': {
+              'description':
+                  'The form posting the next LogoutRequest or the '
+                  'LogoutResponse.',
+            },
+            '302': {
+              'description':
+                  'The next LogoutRequest or the LogoutResponse by the '
+                  'HTTP-Redirect binding, or the return URL.',
+            },
+            '400': {'description': 'The error page of a refused message.'},
+            '404': {
+              'description':
+                  'No issuer at this path, or its SAML identity provider is '
+                  'off.',
+            },
+          },
+        },
+    },
+    '/t/{segment}/${paths['logout']}': {
+      'get': {
+        'operationId': '${TomSamlOperations.singleLogout}_signOut',
+        'summary':
+            'The application\'s sign-out: single logout of the browser\'s '
+            'session, then back to the return URL.',
+        'parameters': [
+          _segment,
+          {
+            'name': 'return',
+            'in': 'query',
+            'required': false,
+            'schema': {'type': 'string'},
+          },
+        ],
+        'responses': {
+          '200': {'description': 'The form posting a LogoutRequest.'},
+          '302': {
+            'description':
+                'A LogoutRequest by the HTTP-Redirect binding, or the return '
+                'URL.',
+          },
+          '400': {'description': 'A return URL outside the issuer\'s origin.'},
+          '404': {
+            'description':
+                'No issuer at this path, or its SAML identity provider is off.',
+          },
+        },
+      },
     },
     '/t/{segment}/${paths['start']}/{provider}': {
       'get': {
@@ -262,6 +350,23 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
           },
         );
       });
+
+  /// Single logout of [sessionId] at [issuer], started by the identity
+  /// provider — the application's sign-out: a `LogoutRequest` to each
+  /// provider signed on in the session through the browser, then the session
+  /// ends and the browser goes to [returnUrl]. Answer the browser with the
+  /// response; it runs in [issuer]'s tenant.
+  Future<Response> logout(
+    TomOidcIssuer issuer,
+    String sessionId, {
+    required String returnUrl,
+  }) {
+    Future<Response> run() => TomSamlSingleLogout(
+      this,
+    ).logout(issuer, sessionId, returnUrl: returnUrl);
+    final tenant = issuer.tenant;
+    return tenant == null ? run() : TomTenantContext.run(tenant, run);
+  }
 
   /// [issuer]'s metadata, signed with its active key; `null` when it holds
   /// none.

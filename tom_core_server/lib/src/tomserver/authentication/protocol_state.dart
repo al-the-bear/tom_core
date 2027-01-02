@@ -69,6 +69,10 @@ enum TomProtocolStateKind {
   /// A received SAML logout request's id, accepted once.
   samlLogoutRequest('saml_logout'),
 
+  /// The progress of an identity provider's single logout, under the id of
+  /// the `LogoutRequest` it awaits the answer to; taken once.
+  samlLogoutChain('saml_logout_chain'),
+
   /// A received authentication request's id, accepted once.
   authenticationRequest('authn_request'),
 

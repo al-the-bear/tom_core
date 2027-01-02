@@ -389,6 +389,8 @@ void main() {
       expect(paths.keys, {
         '/t/{segment}/saml/metadata',
         '/t/{segment}/saml/sso',
+        '/t/{segment}/saml/slo',
+        '/t/{segment}/saml/logout',
         '/t/{segment}/saml/start/{provider}',
       });
       expect(

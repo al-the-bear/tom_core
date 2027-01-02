@@ -1,5 +1,23 @@
 ## Unreleased
 
+### Added — the SAML identity provider's single logout
+
+- **`TomSamlSingleLogout`** (`authentication/saml_single_logout.dart`),
+  mounted by `TomSamlIdentityProvider`: front-channel single logout in both
+  directions over both bindings. A provider's `LogoutRequest` at `GET` / `POST
+  <issuer>/saml/slo` — provider, signature, `Destination`, freshness and
+  one-time `ID` checked — reaches every other provider signed on in the
+  session in turn through the browser (`TomSamlLogoutMessages`, signed with
+  the tenant's key), then the session ends (`TomSessions.end`, `signOut`) and
+  the provider is answered `Success`, or `PartialLogout`
+  (`tomSamlPartialLogout`) when another did not log out. The chain is kept in
+  the protocol state (`TomProtocolStateKind.samlLogoutChain`), so another node
+  carries it on. `TomSamlIdentityProvider.logout` and `GET
+  <issuer>/saml/logout` run it for a session that signs out.
+- `TomSamlUserAuthentication.currentSession` (`TomCallbackSamlUserAuthentication`'s
+  `session`, `TomSamlCurrentSession`); `TomSamlParticipants.byNameId`;
+  `TomSamlIdentityProvider`'s `sessions` and `logoutLifetime`.
+
 ### Added — the SAML identity provider's single sign-on
 
 - **`TomSamlSingleSignOn`** (`authentication/saml_single_sign_on.dart`),

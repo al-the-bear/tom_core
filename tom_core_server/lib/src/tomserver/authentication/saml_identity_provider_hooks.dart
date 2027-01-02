@@ -658,6 +658,11 @@ abstract interface class TomSamlUserAuthentication {
     TomSamlServiceProvider serviceProvider,
     TomOidcAuthenticatedUser user,
   );
+
+  /// The session [request]'s browser is signed in with at [issuer] (its
+  /// cookies), or `null` for none — the session an IdP-initiated single
+  /// logout from the application's sign-out page ends.
+  Future<String?> currentSession(TomOidcIssuer issuer, Request request);
 }
 
 /// A reference [TomSamlUserAuthentication] that signs every request in as
@@ -684,6 +689,11 @@ class TomFixedSamlUserAuthentication implements TomSamlUserAuthentication {
     TomSamlServiceProvider serviceProvider,
     TomOidcAuthenticatedUser user,
   ) async => applications?.contains(serviceProvider.applicationId) ?? true;
+
+  /// The [user]'s session, signed in or not.
+  @override
+  Future<String?> currentSession(TomOidcIssuer issuer, Request request) async =>
+      user.sessionId;
 }
 
 /// The application's sign-in for a sign-on, as
@@ -700,13 +710,20 @@ typedef TomSamlAccessCheck =
       TomOidcAuthenticatedUser user,
     );
 
+/// The application's lookup of the session a request's browser is signed
+/// in with, as [TomCallbackSamlUserAuthentication] calls it.
+typedef TomSamlCurrentSession =
+    Future<String?> Function(TomOidcIssuer issuer, Request request);
+
 /// A reference [TomSamlUserAuthentication] answering through the
-/// application's own sign-in ([signIn]) and access check ([access]).
+/// application's own sign-in ([signIn]), access check ([access]) and
+/// session lookup ([session]).
 class TomCallbackSamlUserAuthentication implements TomSamlUserAuthentication {
-  /// Asks [signIn] and [access].
+  /// Asks [signIn], [access] and [session].
   const TomCallbackSamlUserAuthentication({
     required this.signIn,
     required this.access,
+    this.session,
   });
 
   /// The application's sign-in.
@@ -714,6 +731,10 @@ class TomCallbackSamlUserAuthentication implements TomSamlUserAuthentication {
 
   /// The application's access check.
   final TomSamlAccessCheck access;
+
+  /// The application's session lookup; `null`: no browser is signed in
+  /// (an IdP-initiated logout from the sign-out page then ends nothing).
+  final TomSamlCurrentSession? session;
 
   @override
   Future<TomOidcInteraction> authenticate(
@@ -726,6 +747,10 @@ class TomCallbackSamlUserAuthentication implements TomSamlUserAuthentication {
     TomSamlServiceProvider serviceProvider,
     TomOidcAuthenticatedUser user,
   ) => access(issuer, serviceProvider, user);
+
+  @override
+  Future<String?> currentSession(TomOidcIssuer issuer, Request request) async =>
+      session == null ? null : await session!(issuer, request);
 }
 
 // ---------------------------------------------------------------------------
@@ -833,6 +858,14 @@ abstract interface class TomSamlParticipants {
     String sessionId,
   );
 
+  /// The sign-ons to [serviceProvider] at [issuer] whose NameID is [nameId],
+  /// in every session — what a provider's `LogoutRequest` names.
+  Future<List<TomSamlParticipant>> byNameId(
+    TomOidcIssuer issuer,
+    String serviceProvider,
+    String nameId,
+  );
+
   /// Forgets [serviceProvider]'s sign-on in [sessionId] (every one when
   /// `null`).
   Future<void> remove(
@@ -862,6 +895,19 @@ class TomMemorySamlParticipants implements TomSamlParticipants {
   ) async => List.unmodifiable(
     _sessions[(issuer.tenant, sessionId)]?.values ?? const [],
   );
+
+  @override
+  Future<List<TomSamlParticipant>> byNameId(
+    TomOidcIssuer issuer,
+    String serviceProvider,
+    String nameId,
+  ) async => [
+    for (final MapEntry(key: (tenant, _), value: signOns) in _sessions.entries)
+      if (tenant == issuer.tenant)
+        if (signOns[serviceProvider] case final signOn?
+            when signOn.nameId == nameId)
+          signOn,
+  ];
 
   @override
   Future<void> remove(

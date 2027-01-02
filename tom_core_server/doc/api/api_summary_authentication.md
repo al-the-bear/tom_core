@@ -279,6 +279,9 @@ they are held to.
   - [TomPlainTextSamlErrorPages](#tomplaintextsamlerrorpages)
   - [TomSamlNameIdSecrets](#tomsamlnameidsecrets)
   - [TomDerivedSamlNameIdSecrets](#tomderivedsamlnameidsecrets)
+  - [TomSamlSingleLogout](#tomsamlsinglelogout)
+  - [TomSamlLogoutMessages](#tomsamllogoutmessages)
+  - [TomSamlCurrentSession](#tomsamlcurrentsession)
   - [TomJweException](#tomjweexception)
   - [TomJwe](#tomjwe)
   - [TomApplicationEncryptionKey](#tomapplicationencryptionkey)
@@ -454,6 +457,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/xml_encryption.dart`,
 `lib/src/tomserver/authentication/saml_identity_provider.dart`,
 `lib/src/tomserver/authentication/saml_identity_provider_hooks.dart`,
+`lib/src/tomserver/authentication/saml_single_logout.dart`,
 `lib/src/tomserver/authentication/saml_single_sign_on.dart`,
 `lib/src/tomserver/authentication/jwe.dart`,
 `lib/src/tomserver/authentication/application_encryption_keys.dart`,
@@ -6768,6 +6772,8 @@ TomSamlIdentityProvider({
   TomProtocolStateStore? protocolState,
   Duration clockSkew = const Duration(seconds: 60),
   Duration requestLifetime = const Duration(minutes: 5),
+  TomSessions? sessions,
+  Duration logoutLifetime = const Duration(minutes: 10),
 })
 ```
 
@@ -6776,7 +6782,7 @@ TomSamlIdentityProvider({
 | Property | Value |
 | --- | --- |
 | `featureName` | `saml-identity-provider` |
-| `paths` | `metadata` → `saml/metadata`, `sso` → `saml/sso`, `slo` → `saml/slo`, `start` → `saml/start`: the endpoints under an issuer. |
+| `paths` | `metadata` → `saml/metadata`, `sso` → `saml/sso`, `slo` → `saml/slo`, `start` → `saml/start`, `logout` → `saml/logout`: the endpoints under an issuer. |
 | `metadataContentType` | `application/samlmetadata+xml` |
 
 #### Properties
@@ -6799,14 +6805,17 @@ TomSamlIdentityProvider({
 | `protocolState` | `TomProtocolStateStore` | Where answered request ids are kept, each accepted once; memory by default. |
 | `clockSkew` | `Duration` | The clock skew allowed (sixty seconds). |
 | `requestLifetime` | `Duration` | How long after its `IssueInstant` a request is answered (five minutes). |
+| `sessions` | `TomSessions?` | The sessions single logout ends: the given ones, else `TomSessions.current`. |
+| `logoutLifetime` | `Duration` | How long single logout waits for each provider's answer (ten minutes). |
 | `name` | `String` | `featureName`. |
-| `openApiPaths` | `Map<String, Map<String, Object?>>` | The metadata, single sign-on and IdP-initiated routes as OpenAPI path items. |
+| `openApiPaths` | `Map<String, Map<String, Object?>>` | The metadata, single sign-on, IdP-initiated, single logout and sign-out routes as OpenAPI path items. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the metadata route, `GET` and `POST <issuer>/saml/sso` and `GET <issuer>/saml/start/<provider>` (`TomSamlSingleSignOn`). |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the metadata route, `GET` and `POST <issuer>/saml/sso` and `GET <issuer>/saml/start/<provider>` (`TomSamlSingleSignOn`), `GET` and `POST <issuer>/saml/slo` and `GET <issuer>/saml/logout` (`TomSamlSingleLogout`). |
+| `logout` | `Future<Response> logout(TomOidcIssuer issuer, String sessionId, {required String returnUrl})` | IdP-initiated single logout of a session, then to `returnUrl`; runs in the issuer's tenant. |
 | `metadataResponse` | `Future<Response> metadataResponse(String segment)` | The metadata of the issuer `segment` names, as `application/samlmetadata+xml`. |
 | `metadata` | `Future<XmlDocument?> metadata(TomOidcIssuer issuer)` | The issuer's metadata signed with its active key, or `null` without one. |
 | `atIssuer` | `Future<Response> atIssuer(String segment, String operation, Future<Response> Function(TomOidcIssuer issuer) handler)` | One request at the issuer `segment` names: rate limit, `404` for no issuer or a switched-off tenant, the handler in the tenant's context. |
@@ -7253,6 +7262,7 @@ application (abstract interface class); the outcomes are
 | --- | --- | --- |
 | `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | The user, or what must happen first. |
 | `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | Whether the user has access to the provider's application. |
+| `currentSession` | `Future<String?> currentSession(TomOidcIssuer issuer, Request request)` | The session the request's browser is signed in with, or `null` — what the sign-out page's single logout ends. |
 
 ### TomFixedSamlUserAuthentication
 
@@ -7277,6 +7287,7 @@ const TomFixedSamlUserAuthentication(TomOidcAuthenticatedUser user, {Set<String>
 | --- | --- | --- |
 | `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | Signed in as `user`. |
 | `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | Whether the provider's application is in `applications`. |
+| `currentSession` | `Future<String?> currentSession(TomOidcIssuer issuer, Request request)` | `user`'s session. |
 
 ### TomSamlSignIn
 
@@ -7311,7 +7322,7 @@ check.
 #### Constructors
 
 ```dart
-const TomCallbackSamlUserAuthentication({required TomSamlSignIn signIn, required TomSamlAccessCheck access})
+const TomCallbackSamlUserAuthentication({required TomSamlSignIn signIn, required TomSamlAccessCheck access, TomSamlCurrentSession? session})
 ```
 
 #### Properties
@@ -7320,6 +7331,7 @@ const TomCallbackSamlUserAuthentication({required TomSamlSignIn signIn, required
 | --- | --- | --- |
 | `signIn` | `TomSamlSignIn` | The application's sign-in. |
 | `access` | `TomSamlAccessCheck` | The application's access check. |
+| `session` | `TomSamlCurrentSession?` | The application's session lookup; `null`: no browser is signed in. |
 
 #### Methods
 
@@ -7327,6 +7339,7 @@ const TomCallbackSamlUserAuthentication({required TomSamlSignIn signIn, required
 | --- | --- | --- |
 | `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | `signIn`. |
 | `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | `access`. |
+| `currentSession` | `Future<String?> currentSession(TomOidcIssuer issuer, Request request)` | `session`, or `null`. |
 
 ### TomSamlSubjectClaims
 
@@ -7417,6 +7430,7 @@ The sign-ons each session holds, per tenant (abstract interface class).
 | --- | --- | --- |
 | `record` | `Future<void> record(TomOidcIssuer issuer, TomSamlParticipant participant)` | Records a sign-on, replacing the provider's earlier one in the session. |
 | `ofSession` | `Future<List<TomSamlParticipant>> ofSession(TomOidcIssuer issuer, String sessionId)` | The sign-ons of a session. |
+| `byNameId` | `Future<List<TomSamlParticipant>> byNameId(TomOidcIssuer issuer, String serviceProvider, String nameId)` | The sign-ons to a provider with a NameID, in every session — what its `LogoutRequest` names. |
 | `remove` | `Future<void> remove(TomOidcIssuer issuer, String sessionId, {String? serviceProvider})` | Forgets one provider's sign-on, or every one. |
 
 ### TomMemorySamlParticipants
@@ -7429,6 +7443,7 @@ The reference sign-ons, in one process's memory.
 | --- | --- | --- |
 | `record` | `Future<void> record(TomOidcIssuer issuer, TomSamlParticipant participant)` | As the interface. |
 | `ofSession` | `Future<List<TomSamlParticipant>> ofSession(TomOidcIssuer issuer, String sessionId)` | As the interface. |
+| `byNameId` | `Future<List<TomSamlParticipant>> byNameId(TomOidcIssuer issuer, String serviceProvider, String nameId)` | As the interface. |
 | `remove` | `Future<void> remove(TomOidcIssuer issuer, String sessionId, {String? serviceProvider})` | As the interface. |
 
 ### TomSamlSingleSignOn
@@ -7620,6 +7635,66 @@ TomDerivedSamlNameIdSecrets(List<int> secret)
 | Method | Signature | Description |
 | --- | --- | --- |
 | `secretFor` | `Future<List<int>> secretFor(TomOidcIssuer issuer)` | The tenant's secret. |
+
+### TomSamlSingleLogout
+
+The identity provider's single logout service (SAML Profiles 2.0, section
+4.4): front-channel, SP- and IdP-initiated, over the HTTP-Redirect and the
+HTTP-POST binding. In `authentication/saml_single_logout.dart`.
+
+#### Constructors
+
+```dart
+const TomSamlSingleLogout(TomSamlIdentityProvider identityProvider)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `identityProvider` | `TomSamlIdentityProvider` | The identity provider it serves. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `handle` | `Future<Response> handle(Request request, String segment)` | `GET` or `POST /t/<segment>/saml/slo`: a provider's `LogoutRequest` (the chain starts), or its `LogoutResponse` (the chain goes on). |
+| `signOut` | `Future<Response> signOut(Request request, String segment)` | `GET /t/<segment>/saml/logout?return=<url>`: single logout of the browser's session, then the return URL (under the issuer's origin). |
+| `logout` | `Future<Response> logout(TomOidcIssuer issuer, String sessionId, {required String returnUrl})` | IdP-initiated single logout of a session, in the tenant in context. |
+
+| Key | Raised when |
+| --- | --- |
+| `saml.slo.missing_issuer` · `saml.slo.unknown_provider` | No `Issuer`, or no registered provider. |
+| `saml.slo.no_endpoint` | The provider has no single logout service to answer at. |
+| `saml.slo.wrong_destination` · `saml.slo.stale` · `saml.slo.missing_id` | Addressed elsewhere, issued outside the lifetime and skew or past `NotOnOrAfter`, no `ID`. |
+| `saml.slo.replayed` | A `LogoutRequest` seen before, or a `LogoutResponse` no chain awaits. |
+| `saml.slo.unexpected_response` | A `LogoutResponse` from another provider than the chain awaits. |
+| `saml.slo.unknown_session` | An unsigned `LogoutRequest` naming no recorded sign-on. |
+| `saml.slo.bad_return` | A return URL outside the issuer's origin. |
+| `saml.slo.no_signing_key` | No active signing key. |
+
+### TomSamlLogoutMessages
+
+The `LogoutRequest` and `LogoutResponse` documents of single logout, before
+their signatures (abstract final class).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `request` | `static XmlDocument request({required String id, required String issuer, required String destination, required String serviceProvider, required TomSamlParticipant participant, required DateTime now, required Duration lifetime})` | A `LogoutRequest` about a recorded sign-on: its NameID and SessionIndex, valid for `lifetime`. |
+| `response` | `static XmlDocument response({required String issuer, required String destination, required String inResponseTo, required bool partial, required DateTime now})` | A `LogoutResponse`: `Success`, with `PartialLogout` under it when `partial`. |
+
+### TomSamlCurrentSession
+
+The application's lookup of the session a request's browser is signed in
+with, as `TomCallbackSamlUserAuthentication` calls it. In
+`authentication/saml_identity_provider_hooks.dart`.
+
+```dart
+typedef TomSamlCurrentSession =
+    Future<String?> Function(TomOidcIssuer issuer, Request request);
+```
 
 ### TomJweException
 
@@ -9390,6 +9465,7 @@ What a one-time entry is, each kind with its own key space. In
 | `workloadToken` | A workload token's id (`workload`). |
 | `logoutToken` | An inbound logout token's `jti` (`logout_token`). |
 | `samlLogoutRequest` | A received SAML logout request's id (`saml_logout`). |
+| `samlLogoutChain` | An identity provider's single logout under the id of the `LogoutRequest` it awaits the answer to; taken once (`saml_logout_chain`). |
 | `authenticationRequest` | A received authentication request's id (`authn_request`). |
 | `securityEventToken` | A received Security Event Token's `jti` (`set`). |
 | `refreshGrant` | What a refresh family was granted — client, subject, scope —, read at every refresh (`refresh_grant`). |
@@ -11327,6 +11403,7 @@ lockout and the sign-in policies are the application's. Not constructible.
 | `tomOidcAccessTokenType` | `String` | `urn:ietf:params:oauth:token-type:access_token`, the access-token type of a token exchange. In `authentication/token_endpoint.dart`. |
 | `tomOidcJwtTokenType` | `String` | `urn:ietf:params:oauth:token-type:jwt`, the JWT type of a token exchange. In `authentication/token_endpoint.dart`. |
 | `tomScimBearerOf` | `String? tomScimBearerOf(String? header)` | The bearer token of an `Authorization` header, or `null`. In `authentication/scim_auth.dart`. |
+| `tomSamlPartialLogout` | `String` | `urn:oasis:names:tc:SAML:2.0:status:PartialLogout`, the second-level status of a partial single logout. In `authentication/saml_single_logout.dart`. |
 | `tomServerOwnerOnly` | `void tomServerOwnerOnly(String path)` | Makes a file its owner's alone (libc `chmod 600`; nothing on Windows); `server_identity.not_private` when it fails. In `authentication/server_identity.dart`. |
 | `defaultOAuthStateTable` | `String` | `'tom_oauth_state'` — the pending-authorization table's default name |
 | `defaultKeyChallengeTable` | `String` | `'tom_key_challenge'` — the device-key challenge table's default name |
