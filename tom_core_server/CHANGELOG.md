@@ -1,3 +1,27 @@
+## Unreleased
+
+### Added — the XML profile of the SAML identity provider
+
+- **ECDSA-SHA256** (`TomXmlDsig.ecdsaSha256`, P-256) beside RSA-SHA256 in XML
+  Signature: `TomXmlSignatureVerifier` trusts RSA keys and EC keys on P-256
+  (`keys` is a `List<pc.PublicKey>`), `signEnveloped` signs with either
+  (`signatureAlgorithmOf`, `signWith`, `signEcdsa`, the value the raw `r‖s` of
+  RFC 4051 with the nonce of RFC 6979), `verifySignatureValue` checks one
+  value, `verifyMessage` the signature on a POST-binding message's root.
+  `TomSamlCertificates.verificationKeyOf` reads an RSA or P-256 key from a
+  certificate.
+- **`TomSamlXml.parse`**: the one hardened parse of a SAML message
+  (`TomSamlMessageKind` request or response) — base64, DEFLATE inflated within
+  a megabyte for the HTTP-Redirect binding, UTF-8 only, no document type or
+  entity declaration, the root element checked. `TomSamlResponseValidator`
+  reads through it, with its keys unchanged; requests are refused as
+  `saml.request.malformed` / `saml.request.doctype`.
+- **`TomSamlRedirectBinding`**: a message encoded into a signed query
+  (`encode`; `TomSamlFlow.redirectUrlFor` uses it), read back (`read`,
+  `parameter`, `rawParameters`, `isSigned`), and its query signature verified
+  over the octets as received (`verifySignature`, RSA-SHA256 or ECDSA-SHA256);
+  a malformed query is `saml.redirect.malformed`.
+
 ## 1.57.0
 
 ### Added — IP location and anonymizing-network lookup for sign-in risk signals

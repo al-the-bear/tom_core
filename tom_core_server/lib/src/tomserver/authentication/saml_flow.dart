@@ -34,7 +34,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart' as pc;
@@ -310,21 +309,12 @@ class TomSamlFlow {
     String relayState, {
     pc.RSAPrivateKey? signingKey,
   }) {
-    final deflated = ZLibCodec(raw: true).encode(utf8.encode(requestXml));
-    var query =
-        'SAMLRequest=${Uri.encodeQueryComponent(base64.encode(deflated))}'
-        '&RelayState=${Uri.encodeQueryComponent(relayState)}';
-    final key = signingKey ?? provider.spSigningKey;
-    if (key != null) {
-      query += '&SigAlg=${Uri.encodeQueryComponent(TomXmlDsig.rsaSha256)}';
-      final signature = TomXmlSignatureVerifier.signRsa(
-        TomXmlDsig.rsaSha256,
-        key,
-        utf8.encode(query),
-      );
-      query +=
-          '&Signature=${Uri.encodeQueryComponent(base64.encode(signature))}';
-    }
+    final query = TomSamlRedirectBinding.encode(
+      requestXml,
+      kind: TomSamlMessageKind.request,
+      relayState: relayState,
+      signingKey: signingKey ?? provider.spSigningKey,
+    );
     final separator = provider.ssoUrl.contains('?') ? '&' : '?';
     return '${provider.ssoUrl}$separator$query';
   }
@@ -402,7 +392,7 @@ class TomSamlResponseValidator {
 
   /// The largest response accepted, decoded. A real response is a few
   /// kilobytes; a megabyte bounds the parse a hostile post can force.
-  static const int maxResponseBytes = 1024 * 1024;
+  static const int maxResponseBytes = TomSamlXml.maxMessageBytes;
 
   /// Verifies [samlResponse], the base64 `SAMLResponse` form field, answering
   /// the asserted identity; throws a [TomSamlException] for any refusal.
@@ -416,12 +406,6 @@ class TomSamlResponseValidator {
   }) {
     final document = _parse(samlResponse);
     final response = document.rootElement;
-    if (!_is(response, TomSamlNames.protocol, 'Response')) {
-      throw _refuse(
-        'saml.response.malformed',
-        'The message is not a SAML Response.',
-      );
-    }
 
     final destination = response.getAttribute('Destination');
     if (destination != null && destination != provider.acsUrl) {
@@ -567,45 +551,11 @@ class TomSamlResponseValidator {
     return List.unmodifiable(methods);
   }
 
-  XmlDocument _parse(String samlResponse) {
-    final List<int> bytes;
-    try {
-      bytes = base64.decode(samlResponse.replaceAll(RegExp(r'\s+'), ''));
-    } on FormatException catch (error) {
-      throw _refuse(
-        'saml.response.malformed',
-        'The SAMLResponse is not base64.',
-        error,
-      );
-    }
-    if (bytes.length > maxResponseBytes) {
-      throw _refuse(
-        'saml.response.malformed',
-        'The SAMLResponse is larger than $maxResponseBytes bytes.',
-      );
-    }
-    // Line ends are normalised as an XML parser must (XML 1.0, section 2.11) before
-    // anything is canonicalised, so the canonical form matches the signer's.
-    final xml = utf8
-        .decode(bytes, allowMalformed: false)
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n');
-    if (xml.toUpperCase().contains('<!DOCTYPE')) {
-      throw _refuse(
-        'saml.response.doctype',
-        'The SAMLResponse declares a document type, which SAML never does.',
-      );
-    }
-    try {
-      return XmlDocument.parse(xml);
-    } catch (error) {
-      throw _refuse(
-        'saml.response.malformed',
-        'The SAMLResponse is not XML.',
-        error,
-      );
-    }
-  }
+  XmlDocument _parse(String samlResponse) => TomSamlXml.parse(
+    samlResponse,
+    kind: TomSamlMessageKind.response,
+    roots: const {'Response'},
+  );
 
   void _requireIssuer(XmlElement element, {required bool optional}) {
     final issuer = _single(element, 'Issuer', TomSamlNames.assertion);

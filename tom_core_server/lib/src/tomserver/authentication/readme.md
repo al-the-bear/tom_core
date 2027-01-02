@@ -96,7 +96,7 @@ pending-authorization store, so a login page drives both through `/oauth/*`.
   the body of the application's call, never in a page answering a browser post.
 - **Signatures** are verified by `TomXmlSignatureVerifier` over
   `TomExclusiveCanonicalizer` (`saml_xml_signature.dart`), in exactly the
-  profile identity providers use — RSA-SHA256/512, exclusive canonicalization,
+  profile SAML peers use — RSA-SHA256/512 or ECDSA-SHA256, exclusive canonicalization,
   one reference to the signed element's unique `ID`. SHA-1 is refused, the
   signature's `KeyInfo` is ignored in favour of the configured certificates, and
   the assertion read is always the one verified, which is what defeats signature
@@ -393,7 +393,7 @@ platform, each answering a `TomWorkloadIdentity`.
 | `TomSamlProviders` · `TomSamlProviderConfig` · `TomSamlIdpMetadata` · `TomSamlCertificates` · `TomSamlNames` | SAML 2.0 identity providers as data, read from `saml.providers`, with their metadata fetched by `load`. In `saml_provider.dart`. |
 | `TomTenantProviderSets` | Provider sets keyed by tenant: a tenant with a set of its own (`oauth.tenants.<id>.providers`, `saml.tenants.<id>.providers`, or installed at run time) offers only its providers. In `tenant_provider_sets.dart`. |
 | `TomSamlFlow` · `TomSamlResponseValidator` | The three-leg SAML login and every check a response must pass. In `saml_flow.dart`. |
-| `TomXmlSignatureVerifier` · `TomExclusiveCanonicalizer` · `TomXmlDsig` · `TomSamlException` | XML Signature verification in the identity-provider profile, its canonicalization, and the SAML exception. In `saml_xml_signature.dart`. |
+| `TomXmlSignatureVerifier` · `TomExclusiveCanonicalizer` · `TomXmlDsig` · `TomSamlException` · `TomSamlXml` · `TomSamlMessageKind` · `TomSamlRedirectBinding` | XML Signature signing and verification (RSA and ECDSA-SHA256), its canonicalization, the one hardened parse of a SAML message, the HTTP-Redirect binding with its query signature, and the SAML exception. In `saml_xml_signature.dart`. |
 | `TomSamlService` · `TomSamlServer` | `POST /saml/acs` and `GET /saml/metadata/<providerId>`. In `saml_endpoints.dart`. |
 | `oauthStateTable` · `oauthStateTableDdl` | The single declaration of `tom_oauth_state`, from which its DDL and the convergence check are derived; `defaultOAuthStateTable` is the name a deployment gets when it chooses none. |
 | `Tom2FASendLimiter` · `Tom2FASend` · `Tom2FAMemorySendLimiter` | The bound on *sending*: the first email or SMS code to an address goes out at once, each later one waits twice as long, up to 30 days, and a correct code ends the run. Refused sends fail with `login.error.2fa.send-limit` (`rateLimited`). On by default, per process; a cluster installs one its nodes share. |

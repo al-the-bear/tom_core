@@ -345,6 +345,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomXmlSignatureVerifier` | class | Verifies an enveloped XML signature against the configured keys only. |
 | `TomExclusiveCanonicalizer` | abstract final class | Exclusive XML Canonicalization 1.0, without comments. |
 | `TomXmlDsig` | abstract final class | XML Signature namespace and algorithm identifiers. |
+| `TomSamlMessageKind` | enum | A SAML request or response: its form field and the keys its parse refuses with. |
+| `TomSamlXml` | abstract final class | The one hardened parse of every SAML message this server reads. |
+| `TomSamlRedirectBinding` | abstract final class | The HTTP-Redirect binding: the signed query, read and verified as received. |
 | `TomSamlService` | abstract class | The `POST /saml/acs` and `GET /saml/metadata/<providerId>` endpoints (`@tomService`). |
 | `TomSamlServer` | class | The default SAML endpoint component. |
 | `TomSamlException` | class | A SAML message, configuration value or signature that cannot be used (extends `TomServerException`). |
@@ -2532,13 +2535,16 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlFlow` | Authentication |
 | `TomSamlIdpMetadata` | Authentication |
 | `TomSamlKeyPair` | Authentication |
+| `TomSamlMessageKind` | Authentication |
 | `TomSamlNames` | Authentication |
 | `TomSamlProviderConfig` | Authentication |
 | `TomSamlProviders` | Authentication |
+| `TomSamlRedirectBinding` | Authentication |
 | `TomSamlResponseValidator` | Authentication |
 | `TomSamlServer` | Authentication |
 | `TomSamlService` | Authentication |
 | `TomSamlTenantKeys` | Authentication |
+| `TomSamlXml` | Authentication |
 | `TomSchedulerNode` | Scheduling |
 | `TomSchedulerNodeRow` | Scheduling |
 | `TomSchemaBuilder` | Database Migration |

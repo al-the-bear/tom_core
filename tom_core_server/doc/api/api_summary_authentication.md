@@ -171,6 +171,9 @@ they are held to.
   - [TomXmlDsig](#tomxmldsig)
   - [TomExclusiveCanonicalizer](#tomexclusivecanonicalizer)
   - [TomXmlSignatureVerifier](#tomxmlsignatureverifier)
+  - [TomSamlMessageKind](#tomsamlmessagekind)
+  - [TomSamlXml](#tomsamlxml)
+  - [TomSamlRedirectBinding](#tomsamlredirectbinding)
   - [TomSamlNames](#tomsamlnames)
   - [TomSamlProviderConfig](#tomsamlproviderconfig)
   - [TomSamlCertificates](#tomsamlcertificates)
@@ -859,6 +862,9 @@ TomSamlIdpMetadata         (standalone, immutable)
 TomSamlFlow                (standalone)
 TomSamlResponseValidator   (standalone, immutable)
 TomXmlSignatureVerifier    (standalone, immutable)
+TomSamlMessageKind         (enum)
+TomSamlXml                 (abstract final, statics only)
+TomSamlRedirectBinding     (abstract final, statics only)
 TomSamlNames               (abstract final, constants)
 TomXmlDsig                 (abstract final, constants)
 TomSamlCertificates        (abstract final, statics only)
@@ -5096,6 +5102,7 @@ only.
 | `envelopedSignature` | `http://www.w3.org/2000/09/xmldsig#enveloped-signature` |
 | `rsaSha256` | `http://www.w3.org/2001/04/xmldsig-more#rsa-sha256` |
 | `rsaSha512` | `http://www.w3.org/2001/04/xmldsig-more#rsa-sha512` |
+| `ecdsaSha256` | `http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha256` |
 | `sha256` | `http://www.w3.org/2001/04/xmlenc#sha256` |
 | `sha512` | `http://www.w3.org/2001/04/xmlenc#sha512` |
 | `xmlNamespace` | `http://www.w3.org/XML/1998/namespace` |
@@ -5118,23 +5125,30 @@ final`, statics only.
 ### TomXmlSignatureVerifier
 
 Verifies the enveloped XML signature on a SAML element against a fixed set of
-trusted RSA keys — exactly the profile identity providers use: exclusive
-canonicalization, RSA PKCS#1 v1.5 with SHA-256 or SHA-512, one reference to the
-signed element's `ID`, the enveloped-signature transform, a SHA-256 or SHA-512
-digest. SHA-1 is refused. The signature's own `KeyInfo` is ignored: it verifies
-against the configured certificates only.
+trusted keys — exactly the profile SAML peers use: exclusive canonicalization,
+RSA PKCS#1 v1.5 with SHA-256 or SHA-512 or ECDSA-SHA256 on P-256 (the raw
+`r‖s` of RFC 4051 section 3.3), one reference to the signed element's `ID`, the
+enveloped-signature transform, a SHA-256 or SHA-512 digest. SHA-1 is refused.
+The signature's own `KeyInfo` is ignored: it verifies against the configured
+certificates only.
 
 #### Constructors
 
 ```dart
-const TomXmlSignatureVerifier(List<pc.RSAPublicKey> keys)
+const TomXmlSignatureVerifier(List<pc.PublicKey> keys)
 ```
 
 #### Properties
 
 | Property | Type | Description |
 | --- | --- | --- |
-| `keys` | `List<pc.RSAPublicKey>` | The keys a signature may verify against — several, so a key rotation at the identity provider verifies throughout. |
+| `keys` | `List<pc.PublicKey>` | The keys a signature may verify against: `pc.RSAPublicKey` for RSA, `pc.ECPublicKey` on P-256 for ECDSA — several, so a key rotation at the peer verifies throughout. |
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `signatureAlgorithms` | RSA-SHA256, RSA-SHA512 and ECDSA-SHA256: the `SignatureMethod`s accepted. |
 
 #### Methods
 
@@ -5142,8 +5156,13 @@ const TomXmlSignatureVerifier(List<pc.RSAPublicKey> keys)
 | --- | --- | --- |
 | `signatureOf` | `static XmlElement? signatureOf(XmlElement signed)` | The enveloped signature among `signed`'s children, or `null`. Throws `saml.signature.ambiguous` for several. |
 | `verify` | `void verify(XmlElement signed, XmlDocument document)` | Verifies the signature that is a direct child of `signed` and covers it, in `document`. The reference must name `signed`'s `ID`, which must be unique in the document — the defence against signature wrapping. |
-| `signEnveloped` | `static void signEnveloped(XmlElement target, pc.RSAPrivateKey key, {String? certificate})` | Signs `target` in place in the profile `verify` accepts (exclusive canonicalization, enveloped-signature transform, SHA-256, RSA-SHA256), after its `Issuer`; `certificate` (base64 DER) goes into the signature's `KeyInfo`. Throws `saml.signature.wrong_reference` for an element without an `ID`. |
-| `signRsa` | `static Uint8List signRsa(String algorithm, pc.RSAPrivateKey key, List<int> data)` | The signing half, for a service provider that signs its `AuthnRequest`. |
+| `verifyMessage` | `void verifyMessage(XmlDocument document)` | Verifies the signature on `document`'s root — a protocol message of the HTTP-POST binding (`AuthnRequest`, `LogoutRequest`, `LogoutResponse`). Throws as `verify`. |
+| `verifySignatureValue` | `static bool verifySignatureValue(String algorithm, pc.PublicKey key, List<int> data, List<int> signature)` | Whether `signature` is a valid `algorithm` signature of `data` by `key`; an RSA algorithm needs an RSA key, ECDSA-SHA256 an EC key on P-256 and a 64-byte value, anything else is `false`. |
+| `signatureAlgorithmOf` | `static String signatureAlgorithmOf(pc.PrivateKey key)` | RSA-SHA256 for an RSA key, ECDSA-SHA256 for an EC key on P-256; throws `ArgumentError` for another key. |
+| `signEnveloped` | `static void signEnveloped(XmlElement target, pc.PrivateKey key, {String? certificate})` | Signs `target` in place in the profile `verify` accepts (exclusive canonicalization, enveloped-signature transform, SHA-256, RSA-SHA256 or ECDSA-SHA256 by the key), after its `Issuer`; `certificate` (base64 DER) goes into the signature's `KeyInfo`. Throws `saml.signature.wrong_reference` for an element without an `ID`. |
+| `signWith` | `static Uint8List signWith(String algorithm, pc.PrivateKey key, List<int> data)` | The `algorithm` signature of `data` with `key`; throws `saml.signature.unsupported_algorithm` for a combination the profile does not sign with. |
+| `signRsa` | `static Uint8List signRsa(String algorithm, pc.RSAPrivateKey key, List<int> data)` | The RSA signing half, for a service provider that signs its `AuthnRequest`. |
+| `signEcdsa` | `static Uint8List signEcdsa(pc.ECPrivateKey key, List<int> data)` | The ECDSA-SHA256 signature as XML Signature writes it — `r` and `s`, 32 bytes each — with the nonce of RFC 6979. |
 
 | Key | Raised when |
 | --- | --- |
@@ -5154,6 +5173,80 @@ const TomXmlSignatureVerifier(List<pc.RSAPublicKey> keys)
 | `saml.signature.wrong_reference` | The signature does not reference exactly the signed element, by an `ID` unique in the document. |
 | `saml.signature.digest_mismatch` | The signed element was changed after signing. |
 | `saml.signature.invalid` | The signature verifies against none of the configured keys. |
+
+### TomSamlMessageKind
+
+What kind of SAML message `TomSamlXml.parse` reads. Enum.
+
+| Value | Parameter | Refused as |
+| --- | --- | --- |
+| `response` | `SAMLResponse` | `saml.response.malformed` · `saml.response.doctype` |
+| `request` | `SAMLRequest` | `saml.request.malformed` · `saml.request.doctype` |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `parameter` | `String` | The form or query parameter the message travels in. |
+| `malformedKey` | `String` | The key of a message that cannot be read. |
+| `doctypeKey` | `String` | The key of a message that declares a document type or an entity. |
+
+### TomSamlXml
+
+The one hardened parse of every SAML message this server reads, as service
+provider and as identity provider. `abstract final`, statics only.
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `protocolNamespace` | `urn:oasis:names:tc:SAML:2.0:protocol` |
+| `maxMessageBytes` | 1 MiB: the largest message accepted, decoded and again inflated. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `parse` | `static XmlDocument parse(String encoded, {required TomSamlMessageKind kind, bool deflated = false, Set<String> roots = const {}})` | The document the base64 `encoded` holds — DEFLATE-compressed first when `deflated` (the HTTP-Redirect binding), inflated only up to `maxMessageBytes`. UTF-8 only, line ends normalised, no `<!DOCTYPE` or `<!ENTITY`, the root one of `roots` in the protocol namespace (any when empty). |
+| `parseXml` | `static XmlDocument parseXml(String xml, {required TomSamlMessageKind kind, Set<String> roots = const {}})` | The same checks on text already decoded, from the declared encoding on. |
+
+| Key | Raised when |
+| --- | --- |
+| `saml.request.malformed` · `saml.response.malformed` | Not base64, not DEFLATE, too large decoded or inflated, not UTF-8 or declaring another encoding, not XML, or another root element. |
+| `saml.request.doctype` · `saml.response.doctype` | A document type or an entity is declared. |
+
+### TomSamlRedirectBinding
+
+The HTTP-Redirect binding (SAML Bindings 2.0, section 3.4): the message
+DEFLATE-compressed and base64-encoded into the query, its signature over the
+query string. The signed octets are rebuilt from the query as received —
+`SAMLRequest` or `SAMLResponse`, `RelayState`, `SigAlg`, in that order, each
+value as URL-encoded by its sender. `abstract final`, statics only.
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `signatureAlgorithms` | RSA-SHA256 and ECDSA-SHA256: the `SigAlg` values accepted. |
+
+#### Static Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `encode` | `static String encode(String xml, {required TomSamlMessageKind kind, String? relayState, pc.PrivateKey? signingKey})` | The query carrying `xml`, signed with `signingKey` when given. |
+| `rawParameters` | `static Map<String, String> rawParameters(String rawQuery)` | The parameters with their values as sent, still URL-encoded. |
+| `isSigned` | `static bool isSigned(String rawQuery)` | Whether the query carries a `Signature` or `SigAlg`. |
+| `read` | `static XmlDocument read(String rawQuery, {required TomSamlMessageKind kind, Set<String> roots = const {}})` | The document the query's message holds, through `TomSamlXml.parse`. |
+| `parameter` | `static String? parameter(String rawQuery, String name)` | A parameter, URL-decoded, or `null`. |
+| `verifySignature` | `static void verifySignature(String rawQuery, List<pc.PublicKey> keys)` | Verifies the query signature against `keys`. |
+
+| Key | Raised when |
+| --- | --- |
+| `saml.redirect.malformed` | A parameter twice, no message or both a request and a response, or a value that is not URL-encoded. |
+| `saml.signature.missing` | No `Signature` or no `SigAlg`. |
+| `saml.signature.unsupported_algorithm` | `SigAlg` is neither RSA-SHA256 nor ECDSA-SHA256. |
+| `saml.signature.malformed` | The `Signature` is not base64. |
+| `saml.signature.invalid` | The signature verifies against none of `keys`. |
 
 ### TomSamlNames
 
@@ -5262,6 +5355,7 @@ statics only.
 | Method | Signature | Description |
 | --- | --- | --- |
 | `publicKeyOf` | `static pc.RSAPublicKey publicKeyOf(String providerId, String certificate)` | The RSA public key of an X.509 certificate given as PEM or bare base64 DER. Throws `saml.config.unreadable_certificate`. |
+| `verificationKeyOf` | `static pc.PublicKey verificationKeyOf(String peer, String certificate)` | The key a signature of the certificate's holder verifies with: RSA, or EC on P-256. Throws `saml.config.unreadable_certificate` for anything else. |
 | `privateKeyOf` | `static pc.RSAPrivateKey privateKeyOf(String providerId, String pem)` | The RSA private key in a PEM (PKCS#8 or PKCS#1). Throws `saml.config.unreadable_key`. |
 | `base64Of` | `static String base64Of(String certificate)` | The base64 DER body, without PEM armour or whitespace. |
 

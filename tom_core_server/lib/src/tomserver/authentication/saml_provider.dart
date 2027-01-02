@@ -347,6 +347,35 @@ abstract final class TomSamlCertificates {
     }
   }
 
+  /// The key of [certificate] a signature of its holder verifies with — an
+  /// RSA key, or an EC key on P-256 (ECDSA-SHA256) — as
+  /// [TomXmlSignatureVerifier] and [TomSamlRedirectBinding.verifySignature]
+  /// take it. [peer] names the certificate's holder in the refusal.
+  ///
+  /// Throws `saml.config.unreadable_certificate` for anything else: not an
+  /// X.509 certificate, or a key of another kind or curve.
+  static pc.PublicKey verificationKeyOf(String peer, String certificate) {
+    try {
+      final key = TomX509Certificate.fromDer(
+        base64.decode(base64Of(certificate)),
+      ).publicKey;
+      final ec = key.isEc ? key.ecPublicKey : null;
+      if (ec != null && ec.curve == TomEcCurve.p256) {
+        final domain = ec.curve.domain;
+        return pc.ECPublicKey(domain.curve.createPoint(ec.x, ec.y), domain);
+      }
+      return key.rsaPublicKey!;
+    } catch (error) {
+      throw TomSamlException(
+        'saml.config.unreadable_certificate',
+        "A signing certificate of SAML peer '$peer' is not an X.509 "
+            'certificate holding an RSA key or an EC key on P-256.',
+        parameters: {'provider': peer},
+        rootException: error,
+      );
+    }
+  }
+
   /// The RSA private key in [pem] (PKCS#8 or PKCS#1).
   static pc.RSAPrivateKey privateKeyOf(String providerId, String pem) {
     try {

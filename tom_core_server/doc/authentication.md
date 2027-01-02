@@ -204,6 +204,7 @@ access rules as a user.
   - [`TomSamlProviders` / `TomSamlProviderConfig` / `TomSamlIdpMetadata` / `TomSamlCertificates`](#tomsamlproviders--tomsamlproviderconfig--tomsamlidpmetadata--tomsamlcertificates)
   - [`TomSamlFlow` / `TomSamlResponseValidator`](#tomsamlflow--tomsamlresponsevalidator)
   - [`TomXmlSignatureVerifier` / `TomExclusiveCanonicalizer` / `TomXmlDsig` / `TomSamlNames`](#tomxmlsignatureverifier--tomexclusivecanonicalizer--tomxmldsig--tomsamlnames)
+  - [`TomSamlXml` / `TomSamlMessageKind` / `TomSamlRedirectBinding`](#tomsamlxml--tomsamlmessagekind--tomsamlredirectbinding)
   - [`TomSamlTenantKeys` / `TomSamlKeyPair` / `TomSelfSignedCertificate` / `TomXmlEncryption`](#tomsamltenantkeys--tomsamlkeypair--tomselfsignedcertificate--tomxmlencryption)
   - [`TomSamlService` / `TomSamlServer`](#tomsamlservice--tomsamlserver)
   - [`TomSamlException`](#tomsamlexception)
@@ -403,6 +404,9 @@ access rules as a user.
 | `TomXmlSignatureVerifier` | class | Verifies an enveloped XML signature against the configured keys, in the profile identity providers use |
 | `TomExclusiveCanonicalizer` | abstract final class | Exclusive XML Canonicalization 1.0, without comments |
 | `TomXmlDsig` | abstract final class | XML Signature namespace and algorithm identifiers |
+| `TomSamlXml` | abstract final class | The one hardened parse of every SAML message this server reads |
+| `TomSamlMessageKind` | enum | A SAML request or response: its form field and the keys its parse refuses with |
+| `TomSamlRedirectBinding` | abstract final class | The HTTP-Redirect binding: encoding a message into a signed query, reading it, and verifying the query signature |
 | `TomSamlService` | abstract class | `POST /saml/acs` and `GET /saml/metadata/<providerId>`; reflected (`@tomReflector`) |
 | `TomSamlServer` | class | The default SAML endpoint component; reflected (`@tomReflector`) |
 | `TomSamlException` | class | A SAML message, configuration value or signature that cannot be used |
@@ -3848,9 +3852,10 @@ Most identity providers import it from the URL; what it carries is:
 | Assertions signed | `WantAssertionsSigned` follows `requireSignedAssertion` |
 
 At the identity provider, sign the response or the assertion (or both) with
-RSA-SHA256 or RSA-SHA512 and exclusive canonicalization — the defaults of every
-current identity provider — and send the groups as an attribute. Do **not**
-enable assertion encryption: an encrypted assertion is refused.
+RSA-SHA256, RSA-SHA512 or ECDSA-SHA256 and exclusive canonicalization — the
+defaults of every current identity provider — and send the groups as an
+attribute. Enable assertion encryption only where this service provider holds a
+key that decrypts it ([Encrypted assertions](#encrypted-assertions)).
 
 ### Claim mapping: groups to roles
 
@@ -4075,10 +4080,16 @@ against the metadata, and one encrypted to either certificate decrypts.
   to whoever typed that address into the provider's sign-up form. An absent claim
   is not `false` — SAML identity providers and Entra ID send none, and their
   directories are the organisation's own.
-- **The signature profile.** Exactly what identity providers use and nothing
-  wider: exclusive canonicalization, RSA PKCS#1 v1.5 with SHA-256 or SHA-512, one
-  reference to the signed element's `ID`, the enveloped-signature transform, a
-  SHA-256 or SHA-512 digest. SHA-1 is refused for the signature and the digest.
+- **The signature profile.** Exactly what SAML peers use and nothing wider:
+  exclusive canonicalization, RSA PKCS#1 v1.5 with SHA-256 or SHA-512 or ECDSA
+  with SHA-256 on P-256 (its value the raw `r‖s` of RFC 4051 section 3.3, not
+  DER), one reference to the signed element's `ID`, the enveloped-signature
+  transform, a SHA-256 or SHA-512 digest. SHA-1 is refused for the signature and
+  the digest. `TomXmlSignatureVerifier` trusts RSA keys and EC keys on P-256
+  (`TomSamlCertificates.verificationKeyOf` reads either from a certificate); a
+  key of the other kind, or on another curve, verifies nothing.
+  `signEnveloped` signs RSA-SHA256 with an RSA key and ECDSA-SHA256 with an EC
+  key, the ECDSA nonce derived from key and message (RFC 6979).
 - **`KeyInfo` is ignored.** A signature verifies against the identity provider's
   certificates as configured, never against a key the document encloses —
   otherwise anyone could sign a response with their own key and attach it.
@@ -4098,9 +4109,39 @@ against the metadata, and one encrypted to either certificate decrypts.
   profile, a signature below its element, the attacker's key in `KeyInfo`, and a
   document type expanding an entity. It carries no tag, so every
   `testkit :test` — the run before every release — runs it.
-- **No document type declarations.** A response or a metadata document that
-  declares one is refused before it is parsed — the vector for entity expansion,
-  and never part of SAML.
+- **One hardened parse.** Every SAML message this server reads — a `Response`
+  as service provider, an `AuthnRequest`, `LogoutRequest` or `LogoutResponse`
+  as identity provider — goes through `TomSamlXml.parse`: base64, at most a
+  megabyte decoded and, for the HTTP-Redirect binding, at most a megabyte
+  inflated (the inflation stops at the limit, so a DEFLATE bomb is never held
+  whole), UTF-8 only, and the root element checked. A message, or a metadata
+  document, that declares a document type or an entity is refused before it is
+  parsed — the vector for XML external entities and entity expansion, and never
+  part of SAML. A response is refused as `saml.response.malformed` /
+  `saml.response.doctype`, a request as `saml.request.malformed` /
+  `saml.request.doctype`.
+- **Redirect-binding signatures.** A message of the HTTP-Redirect binding is
+  signed over the query string, not the XML (SAML Bindings 2.0, section
+  3.4.4.1). `TomSamlRedirectBinding.verifySignature` rebuilds the signed
+  octets — `SAMLRequest` or `SAMLResponse`, `RelayState` when present, `SigAlg`,
+  in that order — from the query **as received**, each value still URL-encoded
+  by its sender; decoding and re-encoding them would let two encoders that
+  differ in case or escaping disagree. A value re-encoded on the way, or a
+  signature its sender computed over another order, does not verify
+  (`saml.signature.invalid`); `SigAlg` is RSA-SHA256 or ECDSA-SHA256 only
+  (`saml.signature.unsupported_algorithm`); a parameter sent twice is refused
+  (`saml.redirect.malformed`) rather than guessed at. Where the parameters stand
+  in the received query does not matter.
+- **Signed requests by the HTTP-POST binding.** `verifyMessage` verifies the
+  enveloped signature on a protocol message's root — its one reference naming
+  the root's `ID`, unique in the document. `test/saml_xml_profile_test.dart`
+  holds the request corpus: an unsigned request, the signed request moved under
+  `Extensions` of a forged one, a forged request carrying the original's
+  signature, a duplicated `ID`, a comment injected into the `Issuer` (read as
+  the whole signed value) and one that also changes it, a reference to another
+  `ID`, a key not trusted, a signature below its element, a SHA-1 signature; and
+  the parse's and the Redirect binding's refusals, with the ECDSA known-answer
+  vector of RFC 6979.
 
 ### The interoperability suite
 
@@ -4132,6 +4173,8 @@ testkit :test --profile sso
 | `saml.response.*` · `saml.assertion.*` | The response was refused — see [What a SAML response must be](#what-a-saml-response-must-be). Reported to the application's page as `error_description`. |
 | `saml.signature.missing` · `saml.signature.ambiguous` · `saml.signature.malformed` · `saml.signature.unsupported_algorithm` · `saml.signature.wrong_reference` · `saml.signature.digest_mismatch` · `saml.signature.invalid` | A signature is absent, doubled, malformed, outside the accepted profile, referencing another element, over changed content, or not by a configured key. |
 | `saml.xml.unbound_prefix` | The XML uses a namespace prefix it never declares, so it cannot be canonicalised. |
+| `saml.request.malformed` · `saml.request.doctype` | A request (`AuthnRequest`, `LogoutRequest`) is not base64, not DEFLATE, too large decoded or inflated, not UTF-8, not XML or not of the kind expected, or declares a document type or an entity. |
+| `saml.redirect.malformed` | A query of the HTTP-Redirect binding carries a parameter twice, no message or both a request and a response, or a value that is not URL-encoded. |
 | `saml.response.malformed` · `saml.response.doctype` · `saml.response.wrong_destination` · `saml.response.wrong_request` · `saml.response.wrong_issuer` · `saml.response.status_not_success` · `saml.response.encrypted_unsupported` · `saml.response.assertion_count` | The response itself was refused. |
 | `saml.assertion.unsigned` · `saml.assertion.missing_subject` · `saml.assertion.no_bearer_confirmation` · `saml.assertion.not_yet_valid` · `saml.assertion.expired` · `saml.assertion.wrong_audience` | The assertion was refused. |
 | `saml.encryption.malformed` · `saml.encryption.unsupported_algorithm` · `saml.encryption.undecryptable` | An encrypted assertion is malformed, uses an algorithm outside the profile, or does not decrypt under any service-provider key. |
@@ -6748,6 +6791,17 @@ XML Signature verification in exactly the profile identity providers use, over
 Exclusive XML Canonicalization, and the identifiers both protocols' XML is
 written in. See [Security notes](#security-notes).
 
+### `TomSamlXml` / `TomSamlMessageKind` / `TomSamlRedirectBinding`
+
+`TomSamlXml.parse` is the one hardened parse of a SAML message, as a
+`TomSamlMessageKind` (`request`: `SAMLRequest`, `saml.request.*`; `response`:
+`SAMLResponse`, `saml.response.*`), `deflated` for the HTTP-Redirect binding,
+with the accepted root elements; `parseXml` reads text already decoded.
+`TomSamlRedirectBinding` encodes a message into its query (`encode`, signed
+with an RSA or P-256 key), reads it back (`read`, `parameter`, `rawParameters`,
+`isSigned`) and verifies its signature (`verifySignature`). See [Security
+notes](#security-notes).
+
 ### `TomSamlTenantKeys` / `TomSamlKeyPair` / `TomSelfSignedCertificate` / `TomXmlEncryption`
 
 A tenant's SAML identity-provider signing key and service-provider key in its
@@ -7042,7 +7096,7 @@ and `TomSessionCookieException` both refusals. See
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
 | `dart:convert` | dart | 62 of 85 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
-| `dart:io` | dart | 8 of 85 files | `File`, reading the configured key and certificate files, writing an identity export and reading the IP location database; `InternetAddress`, parsing the addresses an IP location and an anonymizing-network list are looked up for; `ZLibCodec`, deflating a SAML `AuthnRequest` for the redirect binding; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
+| `dart:io` | dart | 8 of 85 files | `File`, reading the configured key and certificate files, writing an identity export and reading the IP location database; `InternetAddress`, parsing the addresses an IP location and an anonymizing-network list are looked up for; `ZLibCodec` and `RawZLibFilter`, deflating a SAML message for the redirect binding and inflating one within a size bound; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
 | `dart:math` | dart | 16 of 85 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, for a server-side session's id, cookie secret and refresh tokens, and for a pending sign-in's id |
 | `dart:typed_data` | dart | 18 of 85 files | `Uint8List`, `ByteData`, `BytesBuilder` |
 | `crypto` | package | 20 of 85 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
@@ -7050,7 +7104,7 @@ and `TomSessionCookieException` both refusals. See
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `anonymizing_networks.dart`, `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart`, `uam_guest_authentication.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport; the guest rights' call to Tom UAM; `http.Client`, through which the anonymizing-network lists are fetched |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 13 of 85 files | RSA PKCS#1 v1.5 signing and verification for XML Signature, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `pointycastle` | package | 13 of 85 files | RSA PKCS#1 v1.5 and ECDSA P-256 signing and verification for XML Signature and the redirect binding, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
 | `shelf` | package | 16 of 85 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `shelf_router` | package | `authorization_server.dart` | `Router`, on which the authorization server mounts its routes |
 | `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
