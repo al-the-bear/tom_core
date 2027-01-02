@@ -529,6 +529,40 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlKeyPair` | class | One SAML key of a tenant with its certificate. |
 | `TomSelfSignedCertificate` | abstract final class | A self-signed X.509 certificate derived from an RSA key. |
 | `TomXmlEncryption` | abstract final class | XML Encryption of SAML assertions. |
+| `TomSamlIdentityProvider` | class | The SAML 2.0 identity provider as a protocol feature: each tenant issuer's signed metadata at `/t/<segment>/saml/metadata`, over its hooks. |
+| `TomSamlIdentityProviderMetadata` | abstract final class | The identity-provider metadata of one issuer, both bindings of both services, before its signature. |
+| `TomSamlNameIdFormat` | enum | The NameID formats issued: persistent (the default), transient, emailAddress, unspecified. |
+| `TomSamlEndpoint` | class | A binding at a location: an assertion consumer service or a single logout service. |
+| `TomSamlServiceProvider` | class | A service provider registered with a tenant's identity provider, a client of an application. |
+| `TomSamlServiceProviderRegistry` | abstract interface class | The service providers registered with each tenant's identity provider. |
+| `TomMemorySamlServiceProviderRegistry` | class | The reference registry, in memory per tenant. |
+| `TomSamlIdentityProviderSwitch` | abstract interface class | Whether a tenant's identity provider answers at all; the emergency switch turns it off. |
+| `TomStaticSamlIdentityProviderSwitch` | class | The reference switch: on unless disabled per tenant or for all. |
+| `TomSamlIdentityProviderSettings` | abstract interface class | A tenant's settings: signed requests, the assertion lifetime. |
+| `TomStaticSamlIdentityProviderSettings` | class | The reference settings, the same for every tenant unless named. |
+| `TomSamlSigningCredential` | class | One signing key of a tenant's identity provider with its certificate. |
+| `TomSamlIdentityProviderKeys` | abstract interface class | The signing keys each tenant's metadata publishes. |
+| `TomTenantSamlIdentityProviderKeys` | class | The reference keys: the tenant's identity-provider keys in its tenant key store. |
+| `TomStaticSamlIdentityProviderKeys` | class | Fixed keys per tenant, for tests and samples. |
+| `TomSamlEvent` | class | One SAML event: a sign-on, a refusal with its reason, a logout. |
+| `TomSamlAuditSink` | abstract interface class | Where the identity provider's events go. |
+| `TomAuditTrailSamlAuditSink` | class | The reference sink: the audit trail. |
+| `TomMemorySamlAuditSink` | class | A sink in memory, for tests. |
+| `TomSamlOperations` | abstract final class | The operation names the identity provider's endpoints count as. |
+| `TomSamlRateLimitClasses` | abstract interface class | The rate-limit class of each endpoint. |
+| `TomDefaultSamlRateLimitClasses` | class | The reference classes: sign-on and logout in `authentication`. |
+| `TomSamlAuthenticationRequest` | class | What a sign-on asks of the user's sign-in. |
+| `TomSamlUserAuthentication` | abstract interface class | Signs the user in for a sign-on and says whether they may reach the application. |
+| `TomFixedSamlUserAuthentication` | class | The reference signing everyone in as one user. |
+| `TomCallbackSamlUserAuthentication` | class | The reference answering through the application's sign-in and access check. |
+| `TomSamlSignIn` | typedef | The application's sign-in for a sign-on. |
+| `TomSamlAccessCheck` | typedef | The application's access check for a sign-on. |
+| `TomSamlSubjectClaims` | class | A user's verified e-mail and claims, mapped to the attributes a provider names. |
+| `TomSamlClaimsProvider` | abstract interface class | The claims an assertion is built from. |
+| `TomMapSamlClaimsProvider` | class | The reference claims provider, from a map. |
+| `TomSamlParticipant` | class | One sign-on to a provider within a session. |
+| `TomSamlParticipants` | abstract interface class | The sign-ons each session holds. |
+| `TomMemorySamlParticipants` | class | The reference sign-ons, in memory. |
 | `TomJwe` | abstract final class | JSON Web Encryption, `RSA-OAEP-256` and `A256GCM`. |
 | `TomJweException` | class | A JWE that cannot be made or opened (extends `TomServerException`). |
 | `TomApplicationEncryptionKeys` | abstract interface class | The applications' encryption keys. |
@@ -1804,6 +1838,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomAuditTrail` | Audit |
 | `TomAuditTrailOidcAuditSink` | Authentication |
 | `TomAuditTrailRow` | Audit |
+| `TomAuditTrailSamlAuditSink` | Authentication |
 | `TomAuditTrailSource` | Audit Reports |
 | `TomAuditTriggerRow` | Audit |
 | `TomAuditView` | Audit Reports |
@@ -1883,6 +1918,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomCacheStoreMessage` | Cache |
 | `TomCallbackOidcConsentPrompt` | Authentication |
 | `TomCallbackOidcUserAuthentication` | Authentication |
+| `TomCallbackSamlUserAuthentication` | Authentication |
 | `TomCalloutAllowed` | Authentication |
 | `TomCalloutAnswer` | Authentication |
 | `TomCalloutDenied` | Authentication |
@@ -1969,6 +2005,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDefaultOidcLogoutPages` | Authentication |
 | `TomDefaultOidcRateLimitClasses` | Authentication |
 | `TomDefaultOidcScopePolicy` | Authentication |
+| `TomDefaultSamlRateLimitClasses` | Authentication |
 | `TomDelegationMode` | Authorization |
 | `TomDelegationResolver` | Authorization |
 | `TomDelete` | Datasources |
@@ -2078,6 +2115,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomFileSlotException` | Endpoints |
 | `TomFileSlots` | Endpoints |
 | `TomFixedOidcUserAuthentication` | Authentication |
+| `TomFixedSamlUserAuthentication` | Authentication |
 | `tomFormatCellAsText` | Export |
 | `TomFormBindingException` | Endpoints |
 | `TomFormFile` | Endpoints |
@@ -2197,6 +2235,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomLoginException` | Authentication |
 | `TomLogoutTokenDelivery` | Authentication |
 | `TomMapOidcClaimsProvider` | Authentication |
+| `TomMapSamlClaimsProvider` | Authentication |
 | `TomMemory2FAEnrolmentStore` | Authentication |
 | `TomMemory2FAGraceStore` | Authentication |
 | `TomMemoryAddressBlockStore` | Rate Limiting |
@@ -2236,6 +2275,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomMemoryQuorumStore` | Authorization |
 | `TomMemoryRateLimiter` | Rate Limiting |
 | `TomMemorySagaStore` | Transactions |
+| `TomMemorySamlAuditSink` | Authentication |
+| `TomMemorySamlParticipants` | Authentication |
+| `TomMemorySamlServiceProviderRegistry` | Authentication |
 | `TomMemoryScimStore` | Authentication |
 | `TomMemorySessionStore` | Authentication |
 | `TomMemorySubjectKeyStore` | Privacy |
@@ -2530,20 +2572,42 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSagaStore` | Transactions |
 | `TomSagaWork` | Transactions |
 | `TomSameSite` | Authentication |
+| `TomSamlAccessCheck` | Authentication |
+| `TomSamlAuditSink` | Authentication |
+| `TomSamlAuthenticationRequest` | Authentication |
 | `TomSamlCertificates` | Authentication |
+| `TomSamlClaimsProvider` | Authentication |
+| `TomSamlEndpoint` | Authentication |
+| `TomSamlEvent` | Authentication |
 | `TomSamlException` | Authentication |
 | `TomSamlFlow` | Authentication |
+| `TomSamlIdentityProvider` | Authentication |
+| `TomSamlIdentityProviderKeys` | Authentication |
+| `TomSamlIdentityProviderMetadata` | Authentication |
+| `TomSamlIdentityProviderSettings` | Authentication |
+| `TomSamlIdentityProviderSwitch` | Authentication |
 | `TomSamlIdpMetadata` | Authentication |
 | `TomSamlKeyPair` | Authentication |
 | `TomSamlMessageKind` | Authentication |
+| `TomSamlNameIdFormat` | Authentication |
 | `TomSamlNames` | Authentication |
+| `TomSamlOperations` | Authentication |
+| `TomSamlParticipant` | Authentication |
+| `TomSamlParticipants` | Authentication |
 | `TomSamlProviderConfig` | Authentication |
 | `TomSamlProviders` | Authentication |
+| `TomSamlRateLimitClasses` | Authentication |
 | `TomSamlRedirectBinding` | Authentication |
 | `TomSamlResponseValidator` | Authentication |
 | `TomSamlServer` | Authentication |
 | `TomSamlService` | Authentication |
+| `TomSamlServiceProvider` | Authentication |
+| `TomSamlServiceProviderRegistry` | Authentication |
+| `TomSamlSignIn` | Authentication |
+| `TomSamlSigningCredential` | Authentication |
+| `TomSamlSubjectClaims` | Authentication |
 | `TomSamlTenantKeys` | Authentication |
+| `TomSamlUserAuthentication` | Authentication |
 | `TomSamlXml` | Authentication |
 | `TomSchedulerNode` | Scheduling |
 | `TomSchedulerNodeRow` | Scheduling |
@@ -2744,6 +2808,9 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomStandardSqlDialect` | Datasources |
 | `TomStatementOutcome` | Datasources |
 | `TomStaticPushCredential` | Messaging |
+| `TomStaticSamlIdentityProviderKeys` | Authentication |
+| `TomStaticSamlIdentityProviderSettings` | Authentication |
+| `TomStaticSamlIdentityProviderSwitch` | Authentication |
 | `TomStaticUpstreamSecondFactors` | Authentication |
 | `TomStatusMappingErrorHandler` | Endpoints |
 | `TomStepUp` | Authentication |
@@ -2831,6 +2898,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomTenantResolution` | Tenancy |
 | `TomTenantResolver` | Tenancy |
 | `TomTenantRow` | Tenancy |
+| `TomTenantSamlIdentityProviderKeys` | Authentication |
 | `TomTenantSigningKey` | Authentication |
 | `TomTenantSigningKeyRepository` | Authentication |
 | `TomTenantStatus` | Tenancy |

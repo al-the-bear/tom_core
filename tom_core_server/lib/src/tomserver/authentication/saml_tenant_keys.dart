@@ -12,7 +12,6 @@ import 'package:tom_core_kernel/tom_core_kernel.dart';
 import 'package:xml/xml.dart';
 
 import 'jwt_keys.dart';
-import 'saml_provider.dart';
 import 'saml_xml_signature.dart';
 import 'self_signed_certificate.dart';
 import 'tenant_keys.dart';
@@ -46,7 +45,8 @@ class TomSamlKeyPair {
 /// - the **identity-provider signing key** (purpose `saml-signing`), which
 ///   signs the assertions and responses the tenant issues to a service
 ///   provider ([signAsIdentityProvider]) and is published in the tenant's
-///   identity-provider metadata ([identityProviderMetadata]);
+///   identity-provider metadata (`TomSamlIdentityProvider.metadata`, through
+///   `TomTenantSamlIdentityProviderKeys`);
 /// - the **service-provider key** (purpose `saml-sp`), which signs the
 ///   authentication requests the tenant sends to an identity provider and
 ///   decrypts the assertions encrypted to it (`TomSamlFlow`), published in
@@ -137,31 +137,6 @@ class TomSamlTenantKeys {
     );
   }
 
-  /// The tenant's identity-provider metadata: [entityId], the single sign-on
-  /// service at [ssoUrl] (HTTP-Redirect), and a signing `KeyDescriptor` for
-  /// every published identity-provider key — both certificates during a
-  /// roll-over.
-  Future<String> identityProviderMetadata({
-    required String entityId,
-    required String ssoUrl,
-  }) async {
-    final buffer = StringBuffer()
-      ..write('<?xml version="1.0" encoding="UTF-8"?>\n')
-      ..write('<md:EntityDescriptor xmlns:md="${TomSamlNames.metadata}" ')
-      ..write('entityID="${_attr(entityId)}">')
-      ..write('<md:IDPSSODescriptor WantAuthnRequestsSigned="false" ')
-      ..write('protocolSupportEnumeration="${TomSamlNames.protocol}">');
-    for (final key in await identityProviderKeys()) {
-      buffer.write(keyDescriptor('signing', key.certificate));
-    }
-    buffer
-      ..write('<md:SingleSignOnService ')
-      ..write('Binding="${TomSamlNames.redirectBinding}" ')
-      ..write('Location="${_attr(ssoUrl)}"/>')
-      ..write('</md:IDPSSODescriptor></md:EntityDescriptor>');
-    return buffer.toString();
-  }
-
   /// A `KeyDescriptor` of [use] (`signing` or `encryption`) publishing
   /// [certificate].
   static String keyDescriptor(String use, String certificate) =>
@@ -220,9 +195,4 @@ class TomSamlTenantKeys {
     // purpose that is not SAML's.
     throw ArgumentError.value(purpose, 'purpose', 'is not a SAML purpose');
   }
-
-  static String _attr(String value) => value
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('"', '&quot;');
 }

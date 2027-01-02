@@ -234,6 +234,40 @@ they are held to.
   - [TomSamlTenantKeys](#tomsamltenantkeys)
   - [TomSelfSignedCertificate](#tomselfsignedcertificate)
   - [TomXmlEncryption](#tomxmlencryption)
+  - [TomSamlIdentityProvider](#tomsamlidentityprovider)
+  - [TomSamlIdentityProviderMetadata](#tomsamlidentityprovidermetadata)
+  - [TomSamlNameIdFormat](#tomsamlnameidformat)
+  - [TomSamlEndpoint](#tomsamlendpoint)
+  - [TomSamlServiceProvider](#tomsamlserviceprovider)
+  - [TomSamlServiceProviderRegistry](#tomsamlserviceproviderregistry)
+  - [TomMemorySamlServiceProviderRegistry](#tommemorysamlserviceproviderregistry)
+  - [TomSamlIdentityProviderSwitch](#tomsamlidentityproviderswitch)
+  - [TomStaticSamlIdentityProviderSwitch](#tomstaticsamlidentityproviderswitch)
+  - [TomSamlIdentityProviderSettings](#tomsamlidentityprovidersettings)
+  - [TomStaticSamlIdentityProviderSettings](#tomstaticsamlidentityprovidersettings)
+  - [TomSamlSigningCredential](#tomsamlsigningcredential)
+  - [TomSamlIdentityProviderKeys](#tomsamlidentityproviderkeys)
+  - [TomTenantSamlIdentityProviderKeys](#tomtenantsamlidentityproviderkeys)
+  - [TomStaticSamlIdentityProviderKeys](#tomstaticsamlidentityproviderkeys)
+  - [TomSamlEvent](#tomsamlevent)
+  - [TomSamlAuditSink](#tomsamlauditsink)
+  - [TomAuditTrailSamlAuditSink](#tomaudittrailsamlauditsink)
+  - [TomMemorySamlAuditSink](#tommemorysamlauditsink)
+  - [TomSamlOperations](#tomsamloperations)
+  - [TomSamlRateLimitClasses](#tomsamlratelimitclasses)
+  - [TomDefaultSamlRateLimitClasses](#tomdefaultsamlratelimitclasses)
+  - [TomSamlAuthenticationRequest](#tomsamlauthenticationrequest)
+  - [TomSamlUserAuthentication](#tomsamluserauthentication)
+  - [TomFixedSamlUserAuthentication](#tomfixedsamluserauthentication)
+  - [TomSamlSignIn](#tomsamlsignin)
+  - [TomSamlAccessCheck](#tomsamlaccesscheck)
+  - [TomCallbackSamlUserAuthentication](#tomcallbacksamluserauthentication)
+  - [TomSamlSubjectClaims](#tomsamlsubjectclaims)
+  - [TomSamlClaimsProvider](#tomsamlclaimsprovider)
+  - [TomMapSamlClaimsProvider](#tommapsamlclaimsprovider)
+  - [TomSamlParticipant](#tomsamlparticipant)
+  - [TomSamlParticipants](#tomsamlparticipants)
+  - [TomMemorySamlParticipants](#tommemorysamlparticipants)
   - [TomJweException](#tomjweexception)
   - [TomJwe](#tomjwe)
   - [TomApplicationEncryptionKey](#tomapplicationencryptionkey)
@@ -407,6 +441,8 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/saml_tenant_keys.dart`,
 `lib/src/tomserver/authentication/self_signed_certificate.dart`,
 `lib/src/tomserver/authentication/xml_encryption.dart`,
+`lib/src/tomserver/authentication/saml_identity_provider.dart`,
+`lib/src/tomserver/authentication/saml_identity_provider_hooks.dart`,
 `lib/src/tomserver/authentication/jwe.dart`,
 `lib/src/tomserver/authentication/application_encryption_keys.dart`,
 `lib/src/tomserver/authentication/jwks_endpoint.dart`,
@@ -586,6 +622,13 @@ turns a provider's group claim into Tom roles on every login, and
 verified by `TomSamlResponseValidator` over `TomXmlSignatureVerifier` and
 `TomExclusiveCanonicalizer`; `TomSamlService` is its assertion consumer service
 and metadata endpoint. Failures are `TomOAuthException` and `TomSamlException`.
+The issuing side is `TomSamlIdentityProvider`, a protocol feature: each tenant
+issuer's signed identity-provider metadata at `/t/<segment>/saml/metadata`, over
+hooks with reference implementations — the registered service providers
+(`TomSamlServiceProviderRegistry`), the per-tenant switch and settings, the
+signing keys (`TomSamlIdentityProviderKeys`, the tenant key store by default),
+the audit sink, the rate-limit classes, and the user sign-in, claims and
+session sign-ons the single sign-on and single logout services use.
 
 User provisioning is SCIM 2.0 (RFC 7643 and RFC 7644). `TomScimService` creates,
 reads, queries, replaces, patches and deletes users and groups over a
@@ -6644,7 +6687,6 @@ TomSamlTenantKeys(TomTenantKeys keys, {Duration certificateValidity = const Dura
 | `identityProviderKey` | `Future<TomSamlKeyPair?> identityProviderKey()` | The active identity-provider signing key, or `null`. |
 | `serviceProviderKey` | `Future<TomSamlKeyPair?> serviceProviderKey()` | The active service-provider key, or `null`. |
 | `signAsIdentityProvider` | `Future<void> signAsIdentityProvider(XmlElement target)` | Signs `target` in place with the active identity-provider key, its certificate in `KeyInfo`; `tenant_keys.no_active_key` without one. |
-| `identityProviderMetadata` | `Future<String> identityProviderMetadata({required String entityId, required String ssoUrl})` | The tenant's identity-provider metadata with a signing `KeyDescriptor` per published key — both during a roll-over. |
 
 ### TomSelfSignedCertificate
 
@@ -6684,6 +6726,682 @@ mode; `rsa-1_5` refused. In `authentication/xml_encryption.dart`.
 | `saml.encryption.malformed` | No `EncryptedData` or `EncryptedKey`, a cipher value that is not base64, or a plaintext that is no SAML assertion. |
 | `saml.encryption.unsupported_algorithm` | An algorithm outside the profile. |
 | `saml.encryption.undecryptable` | No key opens the content key, or the content fails its integrity check. |
+
+### TomSamlIdentityProvider
+
+The SAML 2.0 identity provider as a protocol feature (`extends
+TomProtocolFeature`), off until installed with `TomProtocolFeatures.install`.
+Each tenant's issuer is its entity id; its endpoints are under
+`<issuer>/saml/`. Mounts `GET /t/<segment>/saml/metadata`: the signed metadata,
+`404` for an unknown segment or a switched-off tenant, `503` for a tenant
+without an active signing key. In `authentication/saml_identity_provider.dart`.
+
+#### Constructors
+
+```dart
+TomSamlIdentityProvider({
+  TomOidcIssuerResolver issuers = const TomTenantOidcIssuerResolver(),
+  TomSamlServiceProviderRegistry? serviceProviders,
+  TomSamlIdentityProviderSwitch? protocolSwitch,
+  TomSamlIdentityProviderSettings settings = const TomStaticSamlIdentityProviderSettings(),
+  TomSamlIdentityProviderKeys keys = const TomTenantSamlIdentityProviderKeys(),
+  TomSamlAuditSink audit = const TomAuditTrailSamlAuditSink(),
+  TomSamlRateLimitClasses rateLimitClasses = const TomDefaultSamlRateLimitClasses(),
+  TomSamlUserAuthentication? userAuthentication,
+  TomSamlClaimsProvider claims = const TomMapSamlClaimsProvider({}),
+  TomSamlParticipants? participants,
+  Duration metadataValidity = const Duration(days: 7),
+})
+```
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `featureName` | `saml-identity-provider` |
+| `paths` | `metadata` → `saml/metadata`, `sso` → `saml/sso`, `slo` → `saml/slo`: the endpoints under an issuer. |
+| `metadataContentType` | `application/samlmetadata+xml` |
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `issuers` | `TomOidcIssuerResolver` | Which issuer a request names — the authorization server's. |
+| `serviceProviders` | `TomSamlServiceProviderRegistry` | The registered service providers; an empty memory registry by default. |
+| `protocolSwitch` | `TomSamlIdentityProviderSwitch` | Whether a tenant's identity provider answers at all; on for all by default. |
+| `settings` | `TomSamlIdentityProviderSettings` | Signed requests and the assertion lifetime per tenant. |
+| `keys` | `TomSamlIdentityProviderKeys` | The tenants' signing keys; the tenant key store by default. |
+| `audit` | `TomSamlAuditSink` | Where the SAML events go; the audit trail by default. |
+| `rateLimitClasses` | `TomSamlRateLimitClasses` | The rate-limit class of each endpoint. |
+| `userAuthentication` | `TomSamlUserAuthentication?` | Signs the user in for a sign-on. |
+| `claims` | `TomSamlClaimsProvider` | The claims an assertion's attributes are mapped from. |
+| `participants` | `TomSamlParticipants` | The sign-ons each session holds; a memory one by default. |
+| `metadataValidity` | `Duration` | How long published metadata is valid (`validUntil`). |
+| `name` | `String` | `featureName`. |
+| `openApiPaths` | `Map<String, Map<String, Object?>>` | The metadata route as an OpenAPI path item. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the metadata route. |
+| `metadataResponse` | `Future<Response> metadataResponse(String segment)` | The metadata of the issuer `segment` names, as `application/samlmetadata+xml`. |
+| `metadata` | `Future<XmlDocument?> metadata(TomOidcIssuer issuer)` | The issuer's metadata signed with its active key, or `null` without one. |
+| `atIssuer` | `Future<Response> atIssuer(String segment, String operation, Future<Response> Function(TomOidcIssuer issuer) handler)` | One request at the issuer `segment` names: rate limit, `404` for no issuer or a switched-off tenant, the handler in the tenant's context. |
+| `rateLimited` | `Future<Response?> rateLimited(String operation)` | The `429` refusal of the installed rate limits, or `null`. |
+
+### TomSamlIdentityProviderMetadata
+
+The identity-provider metadata of one issuer before its signature (abstract
+final class).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `nameIdFormats` | `static final List<String> nameIdFormats` | The URIs of every `TomSamlNameIdFormat`. |
+| `build` | `static XmlDocument build({required String entityId, required String singleSignOnUrl, required String singleLogoutUrl, required List<String> certificates, required bool wantAuthnRequestsSigned, required DateTime validUntil})` | An `EntityDescriptor` with a fresh `ID` and `validUntil`, one `IDPSSODescriptor`: a signing `KeyDescriptor` per certificate, `SingleLogoutService` and `SingleSignOnService` for the Redirect and the POST binding, the NameID formats, in schema order. |
+
+### TomSamlNameIdFormat
+
+The NameID formats the identity provider issues (enum): `persistent` (the
+default, pairwise per provider), `transient`, `emailAddress`, `unspecified`
+(from the provider's `nameIdAttribute`).
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `uri` | `String` | The format's URI. |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `parse` | `static TomSamlNameIdFormat? parse(String uri)` | The format `uri` names, or `null`. |
+
+### TomSamlEndpoint
+
+One endpoint of a service provider: a binding at a location, with the index of
+an assertion consumer service.
+
+#### Constructors
+
+```dart
+const TomSamlEndpoint({required String binding, required String location, int? index, bool isDefault = false})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `binding` | `String` | The binding's URI. |
+| `location` | `String` | Where it is. |
+| `index` | `int?` | The `index` of an assertion consumer service. |
+| `isDefault` | `bool` | Whether it is the default assertion consumer service. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `toString` | `String toString()` | `TomSamlEndpoint(binding location)`. |
+
+### TomSamlServiceProvider
+
+A service provider registered with a tenant's identity provider — a client of
+an application (BQ-511 (c)).
+
+#### Constructors
+
+```dart
+const TomSamlServiceProvider({
+  required String id,
+  required String entityId,
+  required String applicationId,
+  required List<TomSamlEndpoint> assertionConsumerServices,
+  List<String> signingCertificates = const [],
+  List<String> encryptionCertificates = const [],
+  TomSamlEndpoint? singleLogoutService,
+  TomSamlNameIdFormat nameIdFormat = TomSamlNameIdFormat.persistent,
+  String? nameIdAttribute,
+  Map<String, String> attributeMapping = const {},
+  bool wantAssertionsSigned = true,
+  bool wantAssertionsEncrypted = false,
+  bool requireSignedRequests = false,
+  bool idpInitiated = false,
+  bool active = true,
+})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `id` | `String` | The registration's id, unique per tenant; a label without user input. |
+| `entityId` | `String` | The provider's entity id. |
+| `applicationId` | `String` | The application it is a client of. |
+| `assertionConsumerServices` | `List<TomSamlEndpoint>` | Where an assertion may be posted. |
+| `signingCertificates` | `List<String>` | What its signed requests verify against. |
+| `encryptionCertificates` | `List<String>` | What its assertions are encrypted to. |
+| `singleLogoutService` | `TomSamlEndpoint?` | Its single logout service. |
+| `nameIdFormat` | `TomSamlNameIdFormat` | The NameID format its assertions carry. |
+| `nameIdAttribute` | `String?` | With `unspecified`: the attribute whose value is the NameID. |
+| `attributeMapping` | `Map<String, String>` | Claim name to SAML attribute name; only what it names is sent. |
+| `wantAssertionsSigned` | `bool` | Whether its assertions are signed. |
+| `wantAssertionsEncrypted` | `bool` | Whether its assertions are encrypted. |
+| `requireSignedRequests` | `bool` | Whether its requests must be signed. |
+| `idpInitiated` | `bool` | Whether an IdP-initiated sign-on may reach it (BQ-509 (a)). |
+| `active` | `bool` | Whether it is active. |
+| `signingKeys` | `List<pc.PublicKey>` | The keys of `signingCertificates`. |
+| `defaultAssertionConsumerService` | `TomSamlEndpoint?` | The marked one, else the first POST-binding one, else the first. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `assertionConsumerService` | `TomSamlEndpoint? assertionConsumerService({String? location, int? index})` | The registered service `location` (and `index`) names, or `null`. |
+| `toString` | `String toString()` | `TomSamlServiceProvider(id, entityId)`. |
+
+### TomSamlServiceProviderRegistry
+
+The service providers registered with each tenant's identity provider
+(abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `byEntityId` | `Future<TomSamlServiceProvider?> byEntityId(TomOidcIssuer issuer, String entityId)` | The provider with `entityId`, or `null`. |
+| `byId` | `Future<TomSamlServiceProvider?> byId(TomOidcIssuer issuer, String id)` | The provider registered under `id`, or `null`. |
+| `providers` | `Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer)` | Every provider of the issuer. |
+
+### TomMemorySamlServiceProviderRegistry
+
+The reference registry: providers in memory, per tenant.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `register` | `void register(TomSamlServiceProvider provider, {String? tenant})` | Registers `provider`, replacing one of the same id. |
+| `remove` | `void remove(String id, {String? tenant})` | Removes the provider `id`. |
+| `byEntityId` | `Future<TomSamlServiceProvider?> byEntityId(TomOidcIssuer issuer, String entityId)` | As the interface. |
+| `byId` | `Future<TomSamlServiceProvider?> byId(TomOidcIssuer issuer, String id)` | As the interface. |
+| `providers` | `Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer)` | As the interface. |
+
+### TomSamlIdentityProviderSwitch
+
+Whether a tenant's SAML identity provider answers at all; off, every endpoint
+of the tenant answers `404` (abstract interface class). The emergency switch
+turns it off (BQ-524 (a)).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `isEnabled` | `Future<bool> isEnabled(TomOidcIssuer issuer)` | Whether the issuer's identity provider is on. |
+
+### TomStaticSamlIdentityProviderSwitch
+
+The reference switch: on for every tenant unless disabled.
+
+#### Constructors
+
+```dart
+TomStaticSamlIdentityProviderSwitch({bool enabled = true, Set<String> disabledTenants = const {}})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `enabled` | `bool` | Off for every tenant when `false` — the emergency switch. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `disable` | `void disable(String tenant)` | Turns the tenant's identity provider off. |
+| `enable` | `void enable(String tenant)` | Turns it on again. |
+| `isEnabled` | `Future<bool> isEnabled(TomOidcIssuer issuer)` | As the interface. |
+
+### TomSamlIdentityProviderSettings
+
+A tenant's settings of its identity provider (abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `requireSignedRequests` | `Future<bool> requireSignedRequests(TomOidcIssuer issuer)` | Whether every request must be signed (`saml.requireSignedRequests`); the metadata's `WantAuthnRequestsSigned`. |
+| `assertionLifetime` | `Future<Duration> assertionLifetime(TomOidcIssuer issuer)` | How long an assertion is valid (`saml.assertionLifetime`). |
+
+### TomStaticSamlIdentityProviderSettings
+
+The reference settings: the same for every tenant unless named.
+
+#### Constructors
+
+```dart
+const TomStaticSamlIdentityProviderSettings({bool signedRequests = false, Duration lifetime = const Duration(minutes: 5), Map<String, bool> signedRequestsPerTenant = const {}})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `signedRequests` | `bool` | Whether requests must be signed. |
+| `lifetime` | `Duration` | The assertion lifetime. |
+| `signedRequestsPerTenant` | `Map<String, bool>` | Tenants whose setting differs. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `requireSignedRequests` | `Future<bool> requireSignedRequests(TomOidcIssuer issuer)` | As the interface. |
+| `assertionLifetime` | `Future<Duration> assertionLifetime(TomOidcIssuer issuer)` | As the interface. |
+
+### TomSamlSigningCredential
+
+One signing key of a tenant's identity provider as its metadata publishes it.
+
+#### Constructors
+
+```dart
+const TomSamlSigningCredential({required String keyId, required pc.PrivateKey privateKey, required String certificate, required bool isActive})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keyId` | `String` | The key's id. |
+| `privateKey` | `pc.PrivateKey` | What signs: RSA, or EC on P-256. |
+| `certificate` | `String` | The certificate the metadata lists, base64 DER. |
+| `isActive` | `bool` | Whether it signs now. |
+
+### TomSamlIdentityProviderKeys
+
+The signing keys of each tenant's identity provider (abstract interface
+class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `published` | `Future<List<TomSamlSigningCredential>> published(TomOidcIssuer issuer)` | Every key the metadata publishes — next, active, retired within its window; never a compromised one. |
+
+### TomTenantSamlIdentityProviderKeys
+
+The reference keys: the tenant's identity-provider keys in its tenant key store
+(`TomSamlTenantKeys`, the given one or `current`), read in the tenant's
+context.
+
+#### Constructors
+
+```dart
+const TomTenantSamlIdentityProviderKeys([TomSamlTenantKeys? keys])
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keys` | `TomSamlTenantKeys?` | The tenant keys; `null` reads `TomSamlTenantKeys.current`. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `published` | `Future<List<TomSamlSigningCredential>> published(TomOidcIssuer issuer)` | As the interface; empty while no tenant keys are installed. |
+
+### TomStaticSamlIdentityProviderKeys
+
+Fixed keys per tenant, for tests and samples.
+
+#### Constructors
+
+```dart
+TomStaticSamlIdentityProviderKeys(Map<String?, List<TomSamlSigningCredential>> keys)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `keys` | `Map<String?, List<TomSamlSigningCredential>>` | The keys per tenant, changed freely. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `published` | `Future<List<TomSamlSigningCredential>> published(TomOidcIssuer issuer)` | As the interface. |
+
+### TomSamlEvent
+
+One SAML event: `saml.signOn`, `saml.signOnRefused`, `saml.logout`,
+`saml.logoutRefused`, `saml.metadata`.
+
+#### Constructors
+
+```dart
+TomSamlEvent({required String name, required String issuer, String? serviceProvider, String? subject, TomAuditOutcome outcome = TomAuditOutcome.succeeded, String? reason, String? detail, DateTime? at})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `name` | `String` | What happened. |
+| `issuer` | `String` | The issuer. |
+| `serviceProvider` | `String?` | The provider's entity id. |
+| `subject` | `String?` | The user. |
+| `outcome` | `TomAuditOutcome` | Succeeded, failed or denied. |
+| `reason` | `String?` | The key a refusal was raised with. |
+| `detail` | `String?` | A short detail, never a secret or a message. |
+| `at` | `DateTime` | When. |
+
+### TomSamlAuditSink
+
+Where the identity provider's events go (abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomSamlEvent event)` | Records `event`. |
+
+### TomAuditTrailSamlAuditSink
+
+The reference sink: each event an entry of the audit trail (action `execute`,
+target the event's name, target key the service provider).
+
+#### Constructors
+
+```dart
+const TomAuditTrailSamlAuditSink()
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomSamlEvent event)` | Records it through `TomAuditTrail.recordAction`. |
+
+### TomMemorySamlAuditSink
+
+A sink keeping the events in memory, for tests.
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `events` | `List<TomSamlEvent>` | The events recorded, oldest first. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomSamlEvent event)` | Adds `event`. |
+
+### TomSamlOperations
+
+The operation names the identity provider's endpoints count as (abstract final
+class).
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `metadata` | `samlMetadata` |
+| `singleSignOn` | `samlSingleSignOn` |
+| `singleLogout` | `samlSingleLogout` |
+| `all` | The three. |
+
+### TomSamlRateLimitClasses
+
+The rate-limit class each endpoint counts in (abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `classOf` | `String? classOf(String operation)` | The class, or `null` for none. |
+
+### TomDefaultSamlRateLimitClasses
+
+The reference classes: single sign-on and single logout in `authentication`,
+the metadata in none.
+
+#### Constructors
+
+```dart
+const TomDefaultSamlRateLimitClasses({String authenticationClass = 'authentication'})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `authenticationClass` | `String` | The class of the sign-in side. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `classOf` | `String? classOf(String operation)` | As the interface. |
+| `operations` | `List<TomRateLimitOperation> operations()` | The operations in their classes, for `TomRateLimitOperations.register`. |
+
+### TomSamlAuthenticationRequest
+
+What a sign-on asks of the user's sign-in.
+
+#### Constructors
+
+```dart
+const TomSamlAuthenticationRequest({required TomOidcIssuer issuer, required TomSamlServiceProvider serviceProvider, required Request request, bool forceAuthn = false, bool isPassive = false, List<String> requestedContexts = const []})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `issuer` | `TomOidcIssuer` | The issuer asked. |
+| `serviceProvider` | `TomSamlServiceProvider` | The provider signed on to. |
+| `request` | `Request` | The browser's request. |
+| `forceAuthn` | `bool` | An existing session does not count. |
+| `isPassive` | `bool` | No interaction allowed. |
+| `requestedContexts` | `List<String>` | The authentication context classes asked for. |
+
+### TomSamlUserAuthentication
+
+Signs the user in for a sign-on and says whether they may reach the provider's
+application (abstract interface class); the outcomes are
+`TomOidcInteraction`'s.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | The user, or what must happen first. |
+| `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | Whether the user has access to the provider's application. |
+
+### TomFixedSamlUserAuthentication
+
+The reference that signs everyone in as one user, for tests and samples.
+
+#### Constructors
+
+```dart
+const TomFixedSamlUserAuthentication(TomOidcAuthenticatedUser user, {Set<String>? applications})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `user` | `TomOidcAuthenticatedUser` | The user. |
+| `applications` | `Set<String>?` | The applications the user may reach, or `null` for all. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | Signed in as `user`. |
+| `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | Whether the provider's application is in `applications`. |
+
+### TomSamlSignIn
+
+The application's sign-in for a sign-on, as `TomCallbackSamlUserAuthentication`
+calls it. In `authentication/saml_identity_provider_hooks.dart`.
+
+```dart
+typedef TomSamlSignIn =
+    Future<TomOidcInteraction> Function(TomSamlAuthenticationRequest request);
+```
+
+### TomSamlAccessCheck
+
+The application's access check for a sign-on, as
+`TomCallbackSamlUserAuthentication` calls it. In
+`authentication/saml_identity_provider_hooks.dart`.
+
+```dart
+typedef TomSamlAccessCheck =
+    Future<bool> Function(
+      TomOidcIssuer issuer,
+      TomSamlServiceProvider serviceProvider,
+      TomOidcAuthenticatedUser user,
+    );
+```
+
+### TomCallbackSamlUserAuthentication
+
+The reference answering through the application's own sign-in and access
+check.
+
+#### Constructors
+
+```dart
+const TomCallbackSamlUserAuthentication({required TomSamlSignIn signIn, required TomSamlAccessCheck access})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `signIn` | `TomSamlSignIn` | The application's sign-in. |
+| `access` | `TomSamlAccessCheck` | The application's access check. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `authenticate` | `Future<TomOidcInteraction> authenticate(TomSamlAuthenticationRequest request)` | `signIn`. |
+| `mayAccess` | `Future<bool> mayAccess(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | `access`. |
+
+### TomSamlSubjectClaims
+
+What an assertion says of its user: the verified e-mail and the claims the
+attribute mapping picks from.
+
+#### Constructors
+
+```dart
+const TomSamlSubjectClaims({String? email, Map<String, Object?> claims = const {}})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `email` | `String?` | The verified e-mail address. |
+| `claims` | `Map<String, Object?>` | Claim name to value (a string or a list). |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `attributesFor` | `Map<String, List<String>> attributesFor(TomSamlServiceProvider serviceProvider)` | The SAML attributes the provider's mapping names, each with its values; nothing else. |
+
+### TomSamlClaimsProvider
+
+The claims of a signed-in user an assertion is built from (abstract interface
+class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `claimsFor` | `Future<TomSamlSubjectClaims> claimsFor(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | The user's claims for the provider. |
+
+### TomMapSamlClaimsProvider
+
+The reference claims provider: each subject's claims from a map.
+
+#### Constructors
+
+```dart
+const TomMapSamlClaimsProvider(Map<String, TomSamlSubjectClaims> subjects)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `subjects` | `Map<String, TomSamlSubjectClaims>` | Subject to claims. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `claimsFor` | `Future<TomSamlSubjectClaims> claimsFor(TomOidcIssuer issuer, TomSamlServiceProvider serviceProvider, TomOidcAuthenticatedUser user)` | The subject's claims, or none. |
+
+### TomSamlParticipant
+
+One sign-on to a service provider within a session — what single logout sends
+its `LogoutRequest` about.
+
+#### Constructors
+
+```dart
+const TomSamlParticipant({required String sessionId, required String serviceProvider, required String nameId, required TomSamlNameIdFormat nameIdFormat, required String sessionIndex, required String subject})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `sessionId` | `String` | The user's session. |
+| `serviceProvider` | `String` | The provider's registration id. |
+| `nameId` | `String` | The NameID its assertion carried. |
+| `nameIdFormat` | `TomSamlNameIdFormat` | Its format. |
+| `sessionIndex` | `String` | The `SessionIndex` its assertion carried. |
+| `subject` | `String` | The user. |
+
+### TomSamlParticipants
+
+The sign-ons each session holds, per tenant (abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomOidcIssuer issuer, TomSamlParticipant participant)` | Records a sign-on, replacing the provider's earlier one in the session. |
+| `ofSession` | `Future<List<TomSamlParticipant>> ofSession(TomOidcIssuer issuer, String sessionId)` | The sign-ons of a session. |
+| `remove` | `Future<void> remove(TomOidcIssuer issuer, String sessionId, {String? serviceProvider})` | Forgets one provider's sign-on, or every one. |
+
+### TomMemorySamlParticipants
+
+The reference sign-ons, in one process's memory.
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `record` | `Future<void> record(TomOidcIssuer issuer, TomSamlParticipant participant)` | As the interface. |
+| `ofSession` | `Future<List<TomSamlParticipant>> ofSession(TomOidcIssuer issuer, String sessionId)` | As the interface. |
+| `remove` | `Future<void> remove(TomOidcIssuer issuer, String sessionId, {String? serviceProvider})` | As the interface. |
 
 ### TomJweException
 

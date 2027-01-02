@@ -1,5 +1,30 @@
 ## Unreleased
 
+### Added — the SAML identity provider: the protocol feature, its hooks and the signed metadata
+
+- **`TomSamlIdentityProvider`** (`authentication/saml_identity_provider.dart`),
+  a protocol feature off until installed: each tenant's issuer of the
+  authorization server is also its SAML entity id. It mounts
+  `GET /t/<segment>/saml/metadata`, the tenant's identity-provider metadata
+  (`TomSamlIdentityProviderMetadata`) signed as a whole with the active key: a
+  signing `KeyDescriptor` per published key (both during a roll-over, never a
+  compromised one), the NameID formats, and the single sign-on and single
+  logout services for the HTTP-Redirect and the HTTP-POST binding; `404` for
+  an unknown segment or a switched-off tenant.
+- **Its hooks** (`authentication/saml_identity_provider_hooks.dart`), each with
+  a reference implementation: the service-provider registry
+  (`TomSamlServiceProvider`, `TomSamlServiceProviderRegistry`), the per-tenant
+  switch and settings, the signing keys (`TomSamlIdentityProviderKeys`, the
+  tenant key store by default), the audit sink (`TomSamlEvent`), the
+  rate-limit classes (`TomSamlOperations`), and the user sign-in, claims and
+  session sign-ons the single sign-on and single logout services use.
+
+### Changed
+
+- `TomSamlTenantKeys.identityProviderMetadata` is gone: the identity-provider
+  metadata is `TomSamlIdentityProvider.metadata`, signed, over the tenant's
+  keys through `TomTenantSamlIdentityProviderKeys`.
+
 ### Added — the XML profile of the SAML identity provider
 
 - **ECDSA-SHA256** (`TomXmlDsig.ecdsaSha256`, P-256) beside RSA-SHA256 in XML

@@ -16,6 +16,7 @@ import 'package:tom_core_server/tom_core_server.dart';
 import 'package:xml/xml.dart';
 
 import 'fixtures/reflection_fixture.reflection.dart';
+import 'fixtures/saml_metadata_schema.dart';
 import 'fixtures/saml_test_idp.dart';
 import 'fixtures/test_database.dart';
 
@@ -104,12 +105,17 @@ void main() async {
     Future<T> inTenant<T>(String tenant, Future<T> Function() body) =>
         tenancy.runFor(tenant, body);
 
+    final identityProvider = TomSamlIdentityProvider();
+    TomOidcIssuer issuerOf(String tenant) => TomOidcIssuer(
+      tenant: tenant,
+      segment: tenant,
+      issuer: 'https://id.example.test/t/$tenant',
+    );
+
     Future<String> idpMetadata(String tenant) => inTenant(
       tenant,
-      () => saml.identityProviderMetadata(
-        entityId: 'https://id.example.test/t/$tenant/saml',
-        ssoUrl: 'https://id.example.test/t/$tenant/saml/sso',
-      ),
+      () async =>
+          (await identityProvider.metadata(issuerOf(tenant)))!.toXmlString(),
     );
 
     Future<XmlDocument> signedBy(String tenant) => inTenant(tenant, () async {
@@ -281,6 +287,42 @@ void main() async {
         reason: 'another tenant\'s key does not open it',
       );
     });
+
+    test(
+      'SK-3b: the metadata is signed by the active key, valid against the '
+      'SAML metadata schema, and a compromised key leaves it at once',
+      () async {
+        await inTenant(
+          'skglobex',
+          () => saml.generateKey(TomTenantKeyPurpose.samlSigning),
+        );
+        final metadata = await idpMetadata('skglobex');
+        final document = XmlDocument.parse(metadata);
+        final listed = _certificates(metadata, 'signing');
+        expect(listed, hasLength(2));
+        TomXmlSignatureVerifier([
+          for (final certificate in listed)
+            TomSamlCertificates.verificationKeyOf('tenant', certificate),
+        ]).verifyMessage(document);
+        final schemaReason = await xmlSchemaSkipReason();
+        if (schemaReason == null) {
+          expect(await validateMetadataSchema(metadata), isEmpty);
+        } else {
+          markTestSkipped(schemaReason);
+        }
+
+        final next = await inTenant('skglobex', () async {
+          return (await saml.identityProviderKeys())
+              .singleWhere((key) => key.info.state == TomTenantKeyState.next)
+              .info
+              .keyId;
+        });
+        await keys.compromised.mark(next, reason: 'SK-3b');
+        final after = _certificates(await idpMetadata('skglobex'), 'signing');
+        expect(after, hasLength(1));
+        expect(listed, contains(after.single));
+      },
+    );
 
     test(
       'SK-3: an identity-provider roll-over publishes both certificates, '
