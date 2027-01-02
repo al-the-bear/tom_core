@@ -452,8 +452,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOidcUserAuthentication` | class | Signs the user in, or up, for an authorization request. |
 | `TomFixedOidcUserAuthentication` | class | A reference that signs every request in as one user, for tests and samples. |
 | `TomCallbackOidcUserAuthentication` | class | A reference answering through the application's callback. |
-| `TomOidcConsentStore` | class | The scopes each user consented to per client. |
-| `TomMemoryOidcConsentStore` | class | The reference consent store, in memory. |
+| `TomOidcConsentStore` | class | The scopes each user consented to per client, with when, and the tenant's consent period. |
+| `TomOidcConsents` | extension | `granted`: the consented scopes still inside the tenant's consent period. |
+| `TomMemoryOidcConsentStore` | class | The reference consent store, in memory; its consent periods answered per issuer. |
+| `TomUpstreamSecondFactors` · `TomStaticUpstreamSecondFactors` | abstract interface class / class | Whether a second factor proven at an identity source counts here, per source. |
+| `TomUpstreamAuthentication` | abstract final class | Which upstream `amr` values and SAML authentication contexts prove a second factor. |
 | `TomOidcClaimsRequest` | class | The subject, client and granted scopes claims are asked for. |
 | `TomOidcClaimsProvider` | class | The user claims of the ID token, the access token and userinfo; the protocol claims are the server's. |
 | `TomMapOidcClaimsProvider` | class | The reference provider: each subject's claims from a map, released by the standard scopes. |
@@ -2317,6 +2320,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomOidcConsentInteraction` | Authentication |
 | `TomOidcConsentPrompt` | Authentication |
 | `TomOidcConsentRequest` | Authentication |
+| `TomOidcConsents` | Authentication |
 | `TomOidcConsentStore` | Authentication |
 | `TomOidcError` | Authentication |
 | `TomOidcEvent` | Authentication |
@@ -2718,6 +2722,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomStandardSqlDialect` | Datasources |
 | `TomStatementOutcome` | Datasources |
 | `TomStaticPushCredential` | Messaging |
+| `TomStaticUpstreamSecondFactors` | Authentication |
 | `TomStatusMappingErrorHandler` | Endpoints |
 | `TomStepUp` | Authentication |
 | `TomStepUpRequiredException` | Authentication |
@@ -2839,6 +2844,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomUnaryOperator` | Object Persistence |
 | `TomUntracedClient` | Tracing |
 | `TomUpdate` | Datasources |
+| `TomUpstreamAuthentication` | Authentication |
+| `TomUpstreamSecondFactors` | Authentication |
 | `TomUserPreference` | Preferences |
 | `TomUserPreferenceException` | Preferences |
 | `TomUserPreferenceRepository` | Preferences |

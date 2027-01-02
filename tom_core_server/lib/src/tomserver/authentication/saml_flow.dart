@@ -46,6 +46,7 @@ import 'saml_provider.dart';
 import 'saml_tenant_keys.dart';
 import 'saml_xml_signature.dart';
 import 'tenant_keys.dart';
+import 'upstream_second_factor.dart';
 import 'xml_encryption.dart';
 
 /// Drives SAML 2.0 Web Browser SSO against the configured identity providers.
@@ -527,7 +528,43 @@ class TomSamlResponseValidator {
       claims: Map.unmodifiable(claims),
       groups: provider.roleMapping.groupsIn(claims),
       roles: provider.roleMapping.rolesFor(claims),
+      authenticationMethods: _authenticationMethodsOf(assertion, claims),
     );
+  }
+
+  /// How the identity provider authenticated the user: the
+  /// `AuthnContextClassRef` of each `AuthnStatement`, then the values of Entra
+  /// ID's methods attribute ([TomUpstreamAuthentication.samlMethodsAttribute]).
+  static List<String> _authenticationMethodsOf(
+    XmlElement assertion,
+    Map<String, Object?> claims,
+  ) {
+    final methods = <String>[
+      for (final statement in _childrenOf(
+        assertion,
+        TomSamlNames.assertion,
+        'AuthnStatement',
+      ))
+        for (final context in _childrenOf(
+          statement,
+          TomSamlNames.assertion,
+          'AuthnContext',
+        ))
+          for (final reference in _childrenOf(
+            context,
+            TomSamlNames.assertion,
+            'AuthnContextClassRef',
+          ))
+            if (reference.innerText.trim().isNotEmpty)
+              reference.innerText.trim(),
+    ];
+    final listed = claims[TomUpstreamAuthentication.samlMethodsAttribute];
+    if (listed is List) {
+      methods.addAll(listed.map((value) => '$value'));
+    } else if (listed != null) {
+      methods.add('$listed');
+    }
+    return List.unmodifiable(methods);
   }
 
   XmlDocument _parse(String samlResponse) {

@@ -13,7 +13,10 @@
 /// externally authenticated principal is therefore challenged for its second
 /// factor, offered enrolment, and issued exactly the claims a password login
 /// would have produced — not because this library reproduces those rules, but
-/// because it never touches them.
+/// because it never touches them. The one input it adds: a second factor the
+/// provider proved upstream is reported as
+/// [TomAuthenticationInfo.secondFactorSatisfied] where the installation's
+/// setting for the source allows it ([TomUpstreamSecondFactors]).
 ///
 /// ## Why a delegate rather than a replacement
 ///
@@ -43,6 +46,7 @@ import 'oauth_flow.dart';
 import 'oauth_identity.dart';
 import 'oauth_provider.dart';
 import 'oauth_tokens.dart';
+import 'upstream_second_factor.dart';
 
 /// The credential an external login carries in [TomAuthenticationData.key].
 ///
@@ -196,11 +200,19 @@ class TomOAuthAuthenticationService implements TomAuthenticationService {
     if (claimedOrganization != null) {
       authData.organization = claimedOrganization;
     }
+    // A second factor the provider proved counts only where the
+    // installation's setting for this source allows it; otherwise the local
+    // second factor is asked as for any sign-in.
+    final upstreamFactor = await TomUpstreamSecondFactors.satisfiedBy(
+      exchange.provider,
+      identity,
+    );
     TomAuthenticationInfo mapped(TomAuthenticationInfo info) {
       if (claimedTenant != null) info.principal.tenant = claimedTenant;
       if (claimedOrganization != null) {
         info.principal.organization = claimedOrganization;
       }
+      if (upstreamFactor) info.secondFactorSatisfied = true;
       return _withMappedRoles(info, identity);
     }
 

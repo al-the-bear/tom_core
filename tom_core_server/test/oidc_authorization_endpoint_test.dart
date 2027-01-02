@@ -94,15 +94,18 @@ void main() {
         sessionId: 's-1',
       );
 
-  TomAuthorizationServer build({TomOidcConsentPrompt? prompt}) =>
-      TomAuthorizationServer(
-        issuers: _Issuers(),
-        clients: registry,
-        userAuthentication: signIn,
-        audit: events,
-        protocolState: state,
-        consentPrompt: prompt,
-      );
+  TomAuthorizationServer build({
+    TomOidcConsentPrompt? prompt,
+    TomOidcConsentStore? consents,
+  }) => TomAuthorizationServer(
+    issuers: _Issuers(),
+    clients: registry,
+    userAuthentication: signIn,
+    audit: events,
+    protocolState: state,
+    consentPrompt: prompt,
+    consents: consents,
+  );
 
   setUp(() {
     now = DateTime.now().toUtc();
@@ -410,6 +413,58 @@ void main() {
       await authorize(valid({'scope': 'openid email'}), using: withoutPrompt),
       'consent_required',
     );
+  });
+
+  test('AZ-14: a consent past the tenant\'s consent period is asked again, '
+      'one inside it is not, and consenting again renews it', () async {
+    const acme = TomOidcIssuer(
+      tenant: null,
+      segment: 'acme',
+      issuer: 'https://id.example.test/t/acme',
+    );
+    final consents = TomMemoryOidcConsentStore(
+      periodOf: (issuer) => const Duration(days: 30),
+    );
+    final expiring = build(prompt: server.consentPrompt, consents: consents);
+    expect(await consents.consentPeriod(acme), const Duration(days: 30));
+
+    // Given 29 days ago: inside the period, not asked.
+    await consents.grant(acme, 'alice', 'app', {
+      'openid',
+      'profile',
+    }, at: DateTime.now().toUtc().subtract(const Duration(days: 29)));
+    back(await authorize(valid(), using: expiring));
+    expect(consentsAsked, isEmpty, reason: 'inside the consent period');
+
+    // Given 31 days ago: past it, asked again, with nothing still granted.
+    await consents.grant(acme, 'alice', 'app', {
+      'openid',
+      'profile',
+    }, at: DateTime.now().toUtc().subtract(const Duration(days: 31)));
+    expect(await consents.granted(acme, 'alice', 'app'), isEmpty);
+    back(await authorize(valid(), using: expiring));
+    expect(consentsAsked, hasLength(1), reason: 'past the consent period');
+    expect(consentsAsked.single.granted, isEmpty);
+
+    // The answer renewed the consent: the next authorization is not asked.
+    back(await authorize(valid(), using: expiring));
+    expect(consentsAsked, hasLength(1), reason: 'renewed');
+
+    // One scope lapsed, the other not: only the lapsed one is missing.
+    await consents.grant(acme, 'alice', 'app', {
+      'profile',
+    }, at: DateTime.now().toUtc().subtract(const Duration(days: 40)));
+    back(await authorize(valid(), using: expiring));
+    expect(consentsAsked, hasLength(2));
+    expect(consentsAsked.last.granted, {'openid'});
+
+    // Without a period, consents never lapse.
+    final forever = TomMemoryOidcConsentStore();
+    await forever.grant(acme, 'alice', 'app', {
+      'openid',
+    }, at: DateTime.utc(2000));
+    expect(await forever.consentPeriod(acme), isNull);
+    expect(await forever.granted(acme, 'alice', 'app'), {'openid'});
   });
 
   test('AZ-10: acr_values, the login hint and max_age reach the sign-in hook; '

@@ -54,6 +54,8 @@ class SamlTestIdp {
     Duration notBeforeOffset = const Duration(seconds: -10),
     String? recipient,
     bool attributePerValue = false,
+    String authnContextClassRef =
+        'urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport',
   }) {
     String instant(DateTime value) =>
         '${value.toUtc().toIso8601String().substring(0, 19)}Z';
@@ -110,7 +112,7 @@ class SamlTestIdp {
         '</saml:Conditions>'
         '<saml:AuthnStatement AuthnInstant="${instant(now)}">'
         '<saml:AuthnContext><saml:AuthnContextClassRef>'
-        'urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport'
+        '$authnContextClassRef'
         '</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>'
         '<saml:AttributeStatement>$attributeXml</saml:AttributeStatement>'
         '</saml:Assertion>'

@@ -64,6 +64,8 @@ XmlDocument _signedResponse(
   bool signAssertion = false,
   DateTime? now,
   Map<String, List<String>>? attributes,
+  String authnContext =
+      'urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport',
 }) {
   final document = attributes == null
       ? _idp.response(
@@ -71,6 +73,7 @@ XmlDocument _signedResponse(
           acsUrl: _acsUrl,
           audience: _spEntityId,
           now: now ?? _now,
+          authnContextClassRef: authnContext,
         )
       : _idp.response(
           requestId: requestId,
@@ -78,6 +81,7 @@ XmlDocument _signedResponse(
           audience: _spEntityId,
           now: now ?? _now,
           attributes: attributes,
+          authnContextClassRef: authnContext,
         );
   if (signAssertion) _idp.sign(SamlTestIdp.assertionOf(document));
   if (signResponse) _idp.sign(SamlTestIdp.responseOf(document));
@@ -668,16 +672,23 @@ void main() {
       TomSamlFlow? flow,
       Map<String, List<String>>? attributes,
       TomMemoryExternalIdentityStore? identities,
+      String? authnContext,
     }) async {
       final samlFlow = flow ?? saml;
       final begun = await samlFlow.beginAuthorization(request());
       final location = Uri.parse(
         await samlFlow.acceptResponse(
           samlResponse: SamlTestIdp.encode(
-            _signedResponse(
-              (await store.peek(begun.state))!.nonce,
-              attributes: attributes,
-            ),
+            authnContext == null
+                ? _signedResponse(
+                    (await store.peek(begun.state))!.nonce,
+                    attributes: attributes,
+                  )
+                : _signedResponse(
+                    (await store.peek(begun.state))!.nonce,
+                    attributes: attributes,
+                    authnContext: authnContext,
+                  ),
           ),
           relayState: begun.state,
         ),
@@ -727,6 +738,61 @@ void main() {
         );
       },
     );
+
+    group('a second factor proven upstream', () {
+      const twoFactor =
+          'urn:oasis:names:tc:SAML:2.0:ac:classes:MobileTwoFactorContract';
+      tearDown(TomBean.resetBeanContext);
+
+      test('UF-5: a two-factor authentication context satisfies the second '
+          'factor where the source allows it', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'corporate'}),
+        );
+        final info = await login(authnContext: twoFactor);
+        expect(info.secondFactorSatisfied, isTrue);
+      });
+
+      test('UF-6: it does not where the source is not allowed, nor without '
+          'the setting', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'elsewhere'}),
+        );
+        expect(
+          (await login(authnContext: twoFactor)).secondFactorSatisfied,
+          isFalse,
+        );
+        TomBean.resetBeanContext();
+        expect(
+          (await login(authnContext: twoFactor)).secondFactorSatisfied,
+          isFalse,
+        );
+      });
+
+      test('UF-7: a password context does not, even where the source is '
+          'allowed; Entra ID\'s methods attribute does', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'corporate'}),
+        );
+        expect((await login()).secondFactorSatisfied, isFalse);
+        final entra = await login(
+          attributes: {
+            'email': ['alice@example.test'],
+            TomUpstreamAuthentication.samlMethodsAttribute: [
+              'http://schemas.microsoft.com/claims/multipleauthn',
+            ],
+          },
+        );
+        expect(entra.secondFactorSatisfied, isTrue);
+      });
+
+      test('the identity carries the authentication context', () {
+        final identity = _validate(
+          _signedResponse('_req1', authnContext: twoFactor),
+        );
+        expect(identity.authenticationMethods, [twoFactor]);
+      });
+    });
 
     group('the tenant and organization attributes', () {
       late TomSamlFlow mapped;

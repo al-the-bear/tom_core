@@ -3571,10 +3571,11 @@ void main() {
       TomExternalIdentityStore? store,
       TomOAuthProvisioning provisioning = TomOAuthProvisioning.autoProvision,
       TomAuthenticationService? delegate,
+      _StubTransport? transport,
     }) async {
       final flow = _flow(
         _oidcProvider(provisioning: provisioning),
-        _StubTransport(),
+        transport ?? _StubTransport(),
       );
       final begun = await flow.beginAuthorization(_authorizationRequest());
       TomAuthenticationServer.globalSettingUserAuthenticationService =
@@ -3711,6 +3712,121 @@ void main() {
           TomClientJwtToken(second.authorizationToken),
         ).authenticated,
         isTrue,
+      );
+    });
+
+    group('a second factor proven upstream', () {
+      /// A provider whose `id_token` says it authenticated with [amr].
+      _StubTransport provingWith(List<String> amr) => _StubTransport(
+        tokenResponse: {
+          'access_token': 'at-1',
+          'token_type': 'Bearer',
+          'id_token': _idToken(_claims(extra: {'amr': amr})),
+        },
+      );
+
+      Future<TomAuthenticationResult> signIn(
+        List<String> amr,
+        _FakeAdaptor adaptor,
+      ) async {
+        Tom2FARegistry.register('fake', adaptor);
+        final credential = await installExternalLogin(
+          directory: _StubDirectory(
+            canProvision: true,
+            requires2FA: true,
+            twoFactorType: 'fake',
+          ),
+          transport: provingWith(amr),
+        );
+        return server.authenticateExternal(message(), credential);
+      }
+
+      test('UF-1: an amr with a second factor satisfies it where the source '
+          'allows it', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'stub'}),
+        );
+        final adaptor = _FakeAdaptor();
+        final result = await signIn(['pwd', 'otp'], adaptor);
+
+        expect(result.error, isEmpty);
+        expect(result.requires2FA, isFalse, reason: 'no local challenge');
+        expect(adaptor.issued, 0);
+        final claims = _claimsOf(result.authorizationToken);
+        expect(claims[TomSessionClaims.amr], [
+          TomAmr.federated,
+          TomAmr.multiFactor,
+        ]);
+        expect(
+          TomBearerAuthentication.convertTokenPayloadToPrincipal(
+            TomClientJwtToken(result.authorizationToken),
+          ).authenticated,
+          isTrue,
+        );
+      });
+
+      test('UF-2: the same amr does not satisfy it where the source is not '
+          'allowed, nor without the setting', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'another-source'}),
+        );
+        final refusedSource = _FakeAdaptor();
+        final notAllowed = await signIn(['pwd', 'mfa'], refusedSource);
+        expect(
+          notAllowed.requires2FA,
+          isTrue,
+          reason: 'the local factor is asked',
+        );
+        expect(refusedSource.issued, 1);
+
+        TomBean.resetBeanContext();
+        Tom2FARegistry.reset();
+        final noSetting = _FakeAdaptor();
+        final unset = await signIn(['pwd', 'mfa'], noSetting);
+        expect(unset.requires2FA, isTrue, reason: 'no setting: none counts');
+        expect(noSetting.issued, 1);
+      });
+
+      test('UF-3: an amr without a second factor asks the local one even '
+          'where the source is allowed', () async {
+        TomBean.overrideWithType<TomUpstreamSecondFactors>(
+          const TomStaticUpstreamSecondFactors({'stub'}),
+        );
+        final adaptor = _FakeAdaptor();
+        final result = await signIn(['pwd'], adaptor);
+        expect(result.requires2FA, isTrue);
+        expect(adaptor.issued, 1);
+      });
+
+      test(
+        'UF-4: the identity carries the amr, through its JSON form',
+        () async {
+          final flow = _flow(_oidcProvider(), provingWith(['pwd', 'hwk']));
+          final begun = await flow.beginAuthorization(_authorizationRequest());
+          final exchange = await flow.completeAuthorization(
+            code: 'c',
+            state: begun.state,
+          );
+          expect(exchange.identity.authenticationMethods, ['pwd', 'hwk']);
+          expect(
+            TomExternalIdentity.fromJson(
+              exchange.identity.toJson(),
+            ).authenticationMethods,
+            ['pwd', 'hwk'],
+          );
+          expect(
+            TomUpstreamAuthentication.provesSecondFactor(['pwd', 'hwk']),
+            isTrue,
+          );
+          expect(
+            TomUpstreamAuthentication.provesSecondFactor(['pwd']),
+            isFalse,
+          );
+          expect(
+            TomUpstreamAuthentication.provesSecondFactor(const []),
+            isFalse,
+          );
+        },
       );
     });
 

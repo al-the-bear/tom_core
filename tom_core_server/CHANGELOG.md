@@ -1,5 +1,23 @@
 ## Unreleased
 
+### Changed — consents that expire, and upstream second factors counted per source
+
+- **Consents expire:** `TomOidcConsentStore` keeps when each scope was
+  consented to (`consents`, `grant(..., at:)`) and answers the tenant's consent
+  period (`consentPeriod(issuer)`, `null` for none). The authorization endpoint
+  reads the scopes still inside it (`TomOidcConsents.granted`), so a consent
+  past the period is asked again at the next authorization, and consenting
+  renews it. `TomMemoryOidcConsentStore(periodOf: ...)` answers the period per
+  issuer. The store's `granted` method became the extension's.
+- **Upstream second factors:** `TomExternalIdentity.authenticationMethods`
+  carries the ID token's `amr` or the SAML assertion's authentication context
+  (and Entra ID's `authnmethodsreferences` attribute). Where
+  `TomUpstreamSecondFactors` (a bean, answered per identity source;
+  `TomStaticUpstreamSecondFactors` the reference) allows the source and the
+  methods prove a second factor (`TomUpstreamAuthentication`),
+  `TomOAuthAuthenticationService` reports `secondFactorSatisfied` and no local
+  challenge is asked; otherwise the local second factor is asked as before.
+
 ### Changed — the pending sign-in shared across nodes
 
 - **`TomPendingSignIn`** (`authentication/pending_sign_in.dart`): the state of

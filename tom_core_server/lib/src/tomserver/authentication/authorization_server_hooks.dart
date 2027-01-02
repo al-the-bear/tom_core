@@ -578,42 +578,86 @@ class TomCallbackOidcUserAuthentication implements TomOidcUserAuthentication {
 // Consent
 // ---------------------------------------------------------------------------
 
-/// The scopes each user consented to per client and issuer.
+/// The scopes each user consented to per client and issuer, with when each
+/// was consented to, and the tenant's consent period.
+///
+/// A consent holds for the issuer's tenant's consent period
+/// ([consentPeriod]) from when it was given; past it the scope is no longer
+/// granted ([TomOidcConsents.granted]) and the next authorization asks for it
+/// again. Consenting again renews it.
 abstract interface class TomOidcConsentStore {
-  /// The scopes [subject] consented to for [clientId] at [issuer].
-  Future<Set<String>> granted(
+  /// The scopes [subject] consented to for [clientId] at [issuer], each with
+  /// when it was last consented to — also those past the consent period.
+  Future<Map<String, DateTime>> consents(
     TomOidcIssuer issuer,
     String subject,
     String clientId,
   );
 
-  /// Records [subject]'s consent to [scopes] for [clientId], added to what
-  /// was granted.
+  /// Records [subject]'s consent to [scopes] for [clientId] at [at] (default:
+  /// the clock's time), added to what was granted; a scope consented to again
+  /// is renewed.
   Future<void> grant(
     TomOidcIssuer issuer,
     String subject,
     String clientId,
-    Set<String> scopes,
-  );
+    Set<String> scopes, {
+    DateTime? at,
+  });
 
   /// Withdraws [subject]'s consent for [clientId].
   Future<void> revoke(TomOidcIssuer issuer, String subject, String clientId);
+
+  /// How long a consent holds at [issuer] — the setting of its tenant — or
+  /// `null` when consents do not expire.
+  Future<Duration?> consentPeriod(TomOidcIssuer issuer);
 }
 
-/// The reference [TomOidcConsentStore], in memory.
+/// The consents in force.
+extension TomOidcConsents on TomOidcConsentStore {
+  /// The scopes [subject] consented to for [clientId] at [issuer] that are
+  /// still inside the tenant's consent period as of [now] (default: the
+  /// clock's time).
+  Future<Set<String>> granted(
+    TomOidcIssuer issuer,
+    String subject,
+    String clientId, {
+    DateTime? now,
+  }) async {
+    final period = await consentPeriod(issuer);
+    final at = (now ?? tomNow()).toUtc();
+    return Set.unmodifiable({
+      for (final MapEntry(key: scope, value: given) in (await consents(
+        issuer,
+        subject,
+        clientId,
+      )).entries)
+        if (period == null || at.isBefore(given.toUtc().add(period))) scope,
+    });
+  }
+}
+
+/// The reference [TomOidcConsentStore], in memory. The consent period of a
+/// tenant is [periodOf]'s answer (by default none: consents do not expire).
 class TomMemoryOidcConsentStore implements TomOidcConsentStore {
-  final Map<String, Set<String>> _granted = {};
+  /// A store whose consent periods [periodOf] answers per issuer.
+  TomMemoryOidcConsentStore({this.periodOf});
+
+  /// The consent period of an issuer's tenant, or `null` for none.
+  final Duration? Function(TomOidcIssuer issuer)? periodOf;
+
+  final Map<String, Map<String, DateTime>> _consents = {};
 
   static String _key(TomOidcIssuer issuer, String subject, String clientId) =>
       '${issuer.issuer}\u0000$subject\u0000$clientId';
 
   @override
-  Future<Set<String>> granted(
+  Future<Map<String, DateTime>> consents(
     TomOidcIssuer issuer,
     String subject,
     String clientId,
-  ) async => Set.unmodifiable(
-    _granted[_key(issuer, subject, clientId)] ?? const <String>{},
+  ) async => Map.unmodifiable(
+    _consents[_key(issuer, subject, clientId)] ?? const <String, DateTime>{},
   );
 
   @override
@@ -621,15 +665,26 @@ class TomMemoryOidcConsentStore implements TomOidcConsentStore {
     TomOidcIssuer issuer,
     String subject,
     String clientId,
-    Set<String> scopes,
-  ) async => (_granted[_key(issuer, subject, clientId)] ??= {}).addAll(scopes);
+    Set<String> scopes, {
+    DateTime? at,
+  }) async {
+    final given = (at ?? tomNow()).toUtc();
+    final entry = _consents[_key(issuer, subject, clientId)] ??= {};
+    for (final scope in scopes) {
+      entry[scope] = given;
+    }
+  }
 
   @override
   Future<void> revoke(
     TomOidcIssuer issuer,
     String subject,
     String clientId,
-  ) async => _granted.remove(_key(issuer, subject, clientId));
+  ) async => _consents.remove(_key(issuer, subject, clientId));
+
+  @override
+  Future<Duration?> consentPeriod(TomOidcIssuer issuer) async =>
+      periodOf?.call(issuer);
 }
 
 /// What a consent prompt is asked: [user]'s consent to [scopes] for

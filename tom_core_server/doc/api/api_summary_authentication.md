@@ -145,6 +145,9 @@ they are held to.
   - [TomClientCredentialsGrant](#tomclientcredentialsgrant)
   - [TomExternalIdentity](#tomexternalidentity)
   - [TomOAuthExchange](#tomoauthexchange)
+  - [TomUpstreamAuthentication](#tomupstreamauthentication)
+  - [TomUpstreamSecondFactors](#tomupstreamsecondfactors)
+  - [TomStaticUpstreamSecondFactors](#tomstaticupstreamsecondfactors)
   - [TomOAuthFlow](#tomoauthflow)
   - [TomOAuthTokenGrant](#tomoauthtokengrant)
   - [TomOAuthTokenStore](#tomoauthtokenstore)
@@ -370,6 +373,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/oauth_identity.dart`,
 `lib/src/tomserver/authentication/oauth_tokens.dart`,
 `lib/src/tomserver/authentication/oauth_authentication_service.dart`,
+`lib/src/tomserver/authentication/upstream_second_factor.dart`,
 `lib/src/tomserver/authentication/oauth_endpoints.dart`,
 `lib/src/tomserver/authentication/external_provider.dart`,
 `lib/src/tomserver/authentication/saml_xml_signature.dart`,
@@ -4453,7 +4457,8 @@ TomClientCredentialsGrant({required Uri tokenUri, required String clientId, requ
 
 What the provider asserted, immutable: `issuer`, `subject`, `username`,
 `displayName`, the raw `claims`, the `groups` read through the provider's
-`TomExternalRoleMapping.groupsClaim` and the `roles` its mapping grants. The
+`TomExternalRoleMapping.groupsClaim`, the `roles` its mapping grants, and the
+`authenticationMethods` the provider authenticated the user with. The
 `(issuer, subject)` pair *is* the identity — a subject is only unique within its
 issuer. For a SAML identity the claims are the assertion's attributes: a single
 value as a string, several as a list.
@@ -4467,6 +4472,7 @@ const TomExternalIdentity({
   Map<String, Object?> claims = const {},
   List<String> groups = const [],
   List<String> roles = const [],
+  List<String> authenticationMethods = const [],
 })
 
 factory TomExternalIdentity.fromJson(Map<String, Object?> json)
@@ -4476,6 +4482,7 @@ factory TomExternalIdentity.fromJson(Map<String, Object?> json)
 | --- | --- | --- |
 | `groups` | `List<String>` | The groups the provider asserted. |
 | `roles` | `List<String>` | The Tom roles the provider's mapping grants for `groups`; applied to the session's principal on every login. |
+| `authenticationMethods` | `List<String>` | How the provider authenticated the user: the ID token's `amr` values, or the SAML assertion's `AuthnContextClassRef`s and Entra ID's `authnmethodsreferences` values. Whether a second factor among them counts is `TomUpstreamSecondFactors`' decision. |
 | `toJson` | `Map<String, Object?> toJson()` | The identity as JSON, for a store that holds a verified identity between two requests. |
 | `fromJson` | `factory TomExternalIdentity.fromJson(Map<String, Object?> json)` | The inverse of `toJson`. |
 
@@ -4491,6 +4498,49 @@ caller can replay the login context the flow captured.
 | `pending` | `TomOAuthAuthorizationState` | The record the exchange spent, carrying the login context. |
 | `provider` | `TomExternalProvider` | The provider this exchange was completed against — a `TomOAuthProviderConfig` or a `TomSamlProviderConfig` — resolved **once** from `pending.providerId`. Carried rather than re-derived, because a login takes several decisions out of provider configuration at points far enough apart that two of them could resolve differently and disagree about which login this was. Deriving it from `identity.issuer` is not equivalent: the issuer names the IdP and two registrations may share one — see [Two registrations against one IdP](../authentication.md#two-registrations-against-one-idp). |
 | `tokens` | `TomOAuthTokenGrant?` | The provider's grant, or `null` when the response carried no access token (an `id_token`-only OIDC response). Surfaced on **every** exchange, whatever `storeTokens` says — retention is a storage decision, and a caller that wants the grant for the duration of *this* request may always have it. |
+
+### TomUpstreamAuthentication
+
+Which upstream authentication methods prove a second factor. In
+`authentication/upstream_second_factor.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `secondFactorAmr` | `static Set<String> secondFactorAmr` | The `amr` values (RFC 8176) that prove one: `mfa`, `otp`, `hwk`, `swk`, `sms`, `tel`, `sc`, `pop`, `fpt`, `face`, `iris`, `retina`, `vbm`. |
+| `secondFactorSamlContexts` | `static Set<String> secondFactorSamlContexts` | The SAML authentication context classes that prove one: `MobileTwoFactorContract`, `MobileTwoFactorUnregistered`, `TimeSyncToken`, `Smartcard`, `SmartcardPKI`, REFEDS MFA, Entra ID's `multipleauthn`. |
+| `samlMethodsAttribute` | `static const String samlMethodsAttribute` | `http://schemas.microsoft.com/claims/authnmethodsreferences`, the attribute Entra ID lists its methods in. |
+| `provesSecondFactor` | `static bool provesSecondFactor(Iterable<String> methods)` | Whether `methods` prove a second factor. |
+
+### TomUpstreamSecondFactors
+
+```dart
+abstract interface class TomUpstreamSecondFactors
+```
+
+Whether a second factor proven at an identity source counts as the second
+factor here — the installation's setting per source, a bean (Tom UAM answers
+it per identity source). Without one, no source counts, and the local second
+factor is asked. In `authentication/upstream_second_factor.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `countsFrom` | `Future<bool> countsFrom(TomExternalProvider source, TomExternalIdentity identity)` | Whether a second factor `source` proved for `identity` counts here. |
+| `resolve` | `static TomUpstreamSecondFactors? resolve()` | The installed setting, or `null`. |
+| `satisfiedBy` | `static Future<bool> satisfiedBy(TomExternalProvider source, TomExternalIdentity identity)` | Whether the identity's methods prove a second factor **and** the setting allows the source; `TomOAuthAuthenticationService` reports it as `TomAuthenticationInfo.secondFactorSatisfied`. |
+
+### TomStaticUpstreamSecondFactors
+
+```dart
+class TomStaticUpstreamSecondFactors implements TomUpstreamSecondFactors
+```
+
+Counts the second factors of the sources whose provider ids are in `sources`
+(`const TomStaticUpstreamSecondFactors(Set<String> sources)`). In
+`authentication/upstream_second_factor.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `sources` | `final Set<String> sources` | The provider ids whose second factors count. |
 
 ### TomOAuthFlow
 
@@ -7773,13 +7823,22 @@ A reference answering through the application's callback. In `authentication/aut
 abstract interface class TomOidcConsentStore
 ```
 
-The scopes each user consented to per client. In `authentication/authorization_server_hooks.dart`.
+The scopes each user consented to per client, each with when it was consented
+to, and the tenant's consent period: a consent holds for the period from when
+it was given, and past it the next authorization asks again. In
+`authentication/authorization_server_hooks.dart`.
 
 | Member | Signature | Description |
 | --- | --- | --- |
-| `granted` | `Future<Set<String>> granted(TomOidcIssuer issuer, String subject, String clientId)` | The consented scopes. |
-| `grant` | `Future<void> grant(TomOidcIssuer issuer, String subject, String clientId, Set<String> scopes)` | Adds to them. |
+| `consents` | `Future<Map<String, DateTime>> consents(TomOidcIssuer issuer, String subject, String clientId)` | The consented scopes with when each was last consented to — also those past the period. |
+| `grant` | `Future<void> grant(TomOidcIssuer issuer, String subject, String clientId, Set<String> scopes, {DateTime? at})` | Adds to them at `at` (default: the clock's time); a scope consented to again is renewed. |
 | `revoke` | `Future<void> revoke(TomOidcIssuer issuer, String subject, String clientId)` | Withdraws the consent. |
+| `consentPeriod` | `Future<Duration?> consentPeriod(TomOidcIssuer issuer)` | How long a consent holds at `issuer` — its tenant's setting — or `null` when consents do not expire. |
+
+`TomOidcConsents`, an extension on it, adds
+`Future<Set<String>> granted(TomOidcIssuer issuer, String subject, String clientId, {DateTime? now})`:
+the scopes still inside the consent period, which the authorization endpoint
+reads.
 
 ### TomMemoryOidcConsentStore
 
@@ -7788,6 +7847,11 @@ class TomMemoryOidcConsentStore implements TomOidcConsentStore
 ```
 
 The reference consent store, in memory. In `authentication/authorization_server_hooks.dart`.
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `TomMemoryOidcConsentStore` | `TomMemoryOidcConsentStore({Duration? Function(TomOidcIssuer issuer)? periodOf})` | A store whose consent periods `periodOf` answers per issuer; without it consents do not expire. |
+| `periodOf` | `final Duration? Function(TomOidcIssuer issuer)? periodOf` | The consent period of an issuer's tenant. |
 
 ### TomOidcAuthorizationEndpoint
 

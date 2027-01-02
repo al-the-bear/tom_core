@@ -81,6 +81,7 @@ import 'oauth_provider.dart';
 import 'oauth_tokens.dart';
 import 'saml_flow.dart';
 import 'saml_provider.dart';
+import 'upstream_second_factor.dart';
 
 /// A PKCE verifier / challenge pair (RFC 7636).
 ///
@@ -442,6 +443,12 @@ class TomExternalIdentity {
   /// [groups]. Applied to the session's principal on every login.
   final List<String> roles;
 
+  /// How the provider authenticated the user: the ID token's `amr` values
+  /// (RFC 8176), or the SAML assertion's authentication context classes (and
+  /// Entra ID's `authnmethodsreferences` values). Whether a second factor
+  /// among them counts here is [TomUpstreamSecondFactors]' decision.
+  final List<String> authenticationMethods;
+
   /// Creates an external identity.
   const TomExternalIdentity({
     required this.issuer,
@@ -451,6 +458,7 @@ class TomExternalIdentity {
     this.claims = const {},
     this.groups = const [],
     this.roles = const [],
+    this.authenticationMethods = const [],
   });
 
   /// The identity as JSON, for a store that holds a verified identity between
@@ -463,6 +471,8 @@ class TomExternalIdentity {
     'claims': claims,
     'groups': groups,
     'roles': roles,
+    if (authenticationMethods.isNotEmpty)
+      'authenticationMethods': authenticationMethods,
   };
 
   /// The identity [json] describes — the inverse of [toJson].
@@ -480,6 +490,7 @@ class TomExternalIdentity {
           : const {},
       groups: strings(json['groups']),
       roles: strings(json['roles']),
+      authenticationMethods: strings(json['authenticationMethods']),
     );
   }
 
@@ -1268,8 +1279,19 @@ class TomOAuthFlow {
       claims: Map.unmodifiable(claims),
       groups: provider.roleMapping.groupsIn(claims),
       roles: provider.roleMapping.rolesFor(claims),
+      authenticationMethods: _amrOf(claims),
     );
   }
+
+  /// The `amr` values of [claims]: a list of strings, or a single string.
+  static List<String> _amrOf(Map<String, Object?> claims) =>
+      switch (claims['amr']) {
+        final List<Object?> values => List.unmodifiable(
+          values.whereType<String>(),
+        ),
+        final String value => List.unmodifiable([value]),
+        _ => const [],
+      };
 
   /// [byteCount] cryptographically secure bytes, base64url-encoded without
   /// padding — the shape a PKCE verifier, a `state` handle, a nonce and a SAML
