@@ -563,6 +563,17 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlParticipant` | class | One sign-on to a provider within a session. |
 | `TomSamlParticipants` | abstract interface class | The sign-ons each session holds. |
 | `TomMemorySamlParticipants` | class | The reference sign-ons, in memory. |
+| `TomSamlSingleSignOn` | class | The identity provider's single sign-on service: SP-initiated by either binding, IdP-initiated, answered by the HTTP-POST binding. |
+| `TomSamlSignOnResponse` | abstract final class | The `Response` documents of a sign-on: one assertion, or a status. |
+| `TomSamlStatus` | abstract final class | The SAML 2.0 status codes. |
+| `TomSamlStatusRefusal` | class | A sign-on refused with a SAML status posted to the provider. |
+| `TomSamlAuthnContext` | abstract final class | The authentication context class of a sign-in, from its `acr` and `amr`. |
+| `TomSamlNameIds` | abstract final class | The persistent, transient and random ids the identity provider issues. |
+| `TomSamlSignOnRefusal` | class | A sign-on refused with the error page: its key and message. |
+| `TomSamlErrorPages` | abstract interface class | The pages a refused sign-on is answered with. |
+| `TomPlainTextSamlErrorPages` | class | The reference error pages: a plain-text `400` naming the key. |
+| `TomSamlNameIdSecrets` | abstract interface class | The secret a tenant's persistent NameIDs are derived under. |
+| `TomDerivedSamlNameIdSecrets` | class | The reference secrets, derived per tenant from one installation secret. |
 | `TomJwe` | abstract final class | JSON Web Encryption, `RSA-OAEP-256` and `A256GCM`. |
 | `TomJweException` | class | A JWE that cannot be made or opened (extends `TomServerException`). |
 | `TomApplicationEncryptionKeys` | abstract interface class | The applications' encryption keys. |
@@ -2025,6 +2036,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomDeliveryReportService` | Messaging |
 | `TomDeliveryReportStore` | Messaging |
 | `TomDeliveryState` | Messaging |
+| `TomDerivedSamlNameIdSecrets` | Authentication |
 | `TomDevelopmentTls` | Server |
 | `TomDevelopmentTlsException` | Server |
 | `TomDeviceKey` | Authentication |
@@ -2441,6 +2453,7 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomPersonal` | Privacy |
 | `TomPersonalDataModel` | Privacy |
 | `TomPersonalField` | Privacy |
+| `TomPlainTextSamlErrorPages` | Authentication |
 | `TomPreferenceDefault` | Preferences |
 | `TomPreferenceDefaultRepository` | Preferences |
 | `TomPreferenceDefaults` | Preferences |
@@ -2575,9 +2588,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlAccessCheck` | Authentication |
 | `TomSamlAuditSink` | Authentication |
 | `TomSamlAuthenticationRequest` | Authentication |
+| `TomSamlAuthnContext` | Authentication |
 | `TomSamlCertificates` | Authentication |
 | `TomSamlClaimsProvider` | Authentication |
 | `TomSamlEndpoint` | Authentication |
+| `TomSamlErrorPages` | Authentication |
 | `TomSamlEvent` | Authentication |
 | `TomSamlException` | Authentication |
 | `TomSamlFlow` | Authentication |
@@ -2590,6 +2605,8 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlKeyPair` | Authentication |
 | `TomSamlMessageKind` | Authentication |
 | `TomSamlNameIdFormat` | Authentication |
+| `TomSamlNameIds` | Authentication |
+| `TomSamlNameIdSecrets` | Authentication |
 | `TomSamlNames` | Authentication |
 | `TomSamlOperations` | Authentication |
 | `TomSamlParticipant` | Authentication |
@@ -2605,6 +2622,11 @@ Summary: [api_summary_audit_reports.md](api_summary_audit_reports.md)
 | `TomSamlServiceProviderRegistry` | Authentication |
 | `TomSamlSignIn` | Authentication |
 | `TomSamlSigningCredential` | Authentication |
+| `TomSamlSignOnRefusal` | Authentication |
+| `TomSamlSignOnResponse` | Authentication |
+| `TomSamlSingleSignOn` | Authentication |
+| `TomSamlStatus` | Authentication |
+| `TomSamlStatusRefusal` | Authentication |
 | `TomSamlSubjectClaims` | Authentication |
 | `TomSamlTenantKeys` | Authentication |
 | `TomSamlUserAuthentication` | Authentication |

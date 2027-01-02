@@ -268,6 +268,17 @@ they are held to.
   - [TomSamlParticipant](#tomsamlparticipant)
   - [TomSamlParticipants](#tomsamlparticipants)
   - [TomMemorySamlParticipants](#tommemorysamlparticipants)
+  - [TomSamlSingleSignOn](#tomsamlsinglesignon)
+  - [TomSamlSignOnResponse](#tomsamlsignonresponse)
+  - [TomSamlStatus](#tomsamlstatus)
+  - [TomSamlStatusRefusal](#tomsamlstatusrefusal)
+  - [TomSamlAuthnContext](#tomsamlauthncontext)
+  - [TomSamlNameIds](#tomsamlnameids)
+  - [TomSamlSignOnRefusal](#tomsamlsignonrefusal)
+  - [TomSamlErrorPages](#tomsamlerrorpages)
+  - [TomPlainTextSamlErrorPages](#tomplaintextsamlerrorpages)
+  - [TomSamlNameIdSecrets](#tomsamlnameidsecrets)
+  - [TomDerivedSamlNameIdSecrets](#tomderivedsamlnameidsecrets)
   - [TomJweException](#tomjweexception)
   - [TomJwe](#tomjwe)
   - [TomApplicationEncryptionKey](#tomapplicationencryptionkey)
@@ -443,6 +454,7 @@ Sources: `lib/src/tomserver/authentication/authentication_server.dart`,
 `lib/src/tomserver/authentication/xml_encryption.dart`,
 `lib/src/tomserver/authentication/saml_identity_provider.dart`,
 `lib/src/tomserver/authentication/saml_identity_provider_hooks.dart`,
+`lib/src/tomserver/authentication/saml_single_sign_on.dart`,
 `lib/src/tomserver/authentication/jwe.dart`,
 `lib/src/tomserver/authentication/application_encryption_keys.dart`,
 `lib/src/tomserver/authentication/jwks_endpoint.dart`,
@@ -6751,6 +6763,11 @@ TomSamlIdentityProvider({
   TomSamlClaimsProvider claims = const TomMapSamlClaimsProvider({}),
   TomSamlParticipants? participants,
   Duration metadataValidity = const Duration(days: 7),
+  TomSamlErrorPages errorPages = const TomPlainTextSamlErrorPages(),
+  TomSamlNameIdSecrets? nameIdSecrets,
+  TomProtocolStateStore? protocolState,
+  Duration clockSkew = const Duration(seconds: 60),
+  Duration requestLifetime = const Duration(minutes: 5),
 })
 ```
 
@@ -6759,7 +6776,7 @@ TomSamlIdentityProvider({
 | Property | Value |
 | --- | --- |
 | `featureName` | `saml-identity-provider` |
-| `paths` | `metadata` → `saml/metadata`, `sso` → `saml/sso`, `slo` → `saml/slo`: the endpoints under an issuer. |
+| `paths` | `metadata` → `saml/metadata`, `sso` → `saml/sso`, `slo` → `saml/slo`, `start` → `saml/start`: the endpoints under an issuer. |
 | `metadataContentType` | `application/samlmetadata+xml` |
 
 #### Properties
@@ -6777,14 +6794,19 @@ TomSamlIdentityProvider({
 | `claims` | `TomSamlClaimsProvider` | The claims an assertion's attributes are mapped from. |
 | `participants` | `TomSamlParticipants` | The sign-ons each session holds; a memory one by default. |
 | `metadataValidity` | `Duration` | How long published metadata is valid (`validUntil`). |
+| `errorPages` | `TomSamlErrorPages` | The pages a refused sign-on is answered with. |
+| `nameIdSecrets` | `TomSamlNameIdSecrets?` | The secrets persistent NameIDs are derived under; `null` refuses the persistent format. |
+| `protocolState` | `TomProtocolStateStore` | Where answered request ids are kept, each accepted once; memory by default. |
+| `clockSkew` | `Duration` | The clock skew allowed (sixty seconds). |
+| `requestLifetime` | `Duration` | How long after its `IssueInstant` a request is answered (five minutes). |
 | `name` | `String` | `featureName`. |
-| `openApiPaths` | `Map<String, Map<String, Object?>>` | The metadata route as an OpenAPI path item. |
+| `openApiPaths` | `Map<String, Map<String, Object?>>` | The metadata, single sign-on and IdP-initiated routes as OpenAPI path items. |
 
 #### Methods
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the metadata route. |
+| `mountRoutes` | `void mountRoutes(Router router)` | Mounts the metadata route, `GET` and `POST <issuer>/saml/sso` and `GET <issuer>/saml/start/<provider>` (`TomSamlSingleSignOn`). |
 | `metadataResponse` | `Future<Response> metadataResponse(String segment)` | The metadata of the issuer `segment` names, as `application/samlmetadata+xml`. |
 | `metadata` | `Future<XmlDocument?> metadata(TomOidcIssuer issuer)` | The issuer's metadata signed with its active key, or `null` without one. |
 | `atIssuer` | `Future<Response> atIssuer(String segment, String operation, Future<Response> Function(TomOidcIssuer issuer) handler)` | One request at the issuer `segment` names: rate limit, `404` for no issuer or a switched-off tenant, the handler in the tenant's context. |
@@ -6870,6 +6892,7 @@ const TomSamlServiceProvider({
   bool requireSignedRequests = false,
   bool idpInitiated = false,
   bool active = true,
+  bool wantResponsesSigned = false,
 })
 ```
 
@@ -6892,6 +6915,7 @@ const TomSamlServiceProvider({
 | `requireSignedRequests` | `bool` | Whether its requests must be signed. |
 | `idpInitiated` | `bool` | Whether an IdP-initiated sign-on may reach it (BQ-509 (a)). |
 | `active` | `bool` | Whether it is active. |
+| `wantResponsesSigned` | `bool` | Whether the `Response` is signed too; it always is when its assertion is not. |
 | `signingKeys` | `List<pc.PublicKey>` | The keys of `signingCertificates`. |
 | `defaultAssertionConsumerService` | `TomSamlEndpoint?` | The marked one, else the first POST-binding one, else the first. |
 
@@ -6914,6 +6938,7 @@ The service providers registered with each tenant's identity provider
 | `byEntityId` | `Future<TomSamlServiceProvider?> byEntityId(TomOidcIssuer issuer, String entityId)` | The provider with `entityId`, or `null`. |
 | `byId` | `Future<TomSamlServiceProvider?> byId(TomOidcIssuer issuer, String id)` | The provider registered under `id`, or `null`. |
 | `providers` | `Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer)` | Every provider of the issuer. |
+| `applicationEnabled` | `Future<bool> applicationEnabled(TomOidcIssuer issuer, String applicationId)` | Whether the application is enabled; a provider of a disabled one is refused. |
 
 ### TomMemorySamlServiceProviderRegistry
 
@@ -6925,6 +6950,9 @@ The reference registry: providers in memory, per tenant.
 | --- | --- | --- |
 | `register` | `void register(TomSamlServiceProvider provider, {String? tenant})` | Registers `provider`, replacing one of the same id. |
 | `remove` | `void remove(String id, {String? tenant})` | Removes the provider `id`. |
+| `disableApplication` | `void disableApplication(String applicationId, {String? tenant})` | Disables an application: its providers are refused. |
+| `enableApplication` | `void enableApplication(String applicationId, {String? tenant})` | Enables it again. |
+| `applicationEnabled` | `Future<bool> applicationEnabled(TomOidcIssuer issuer, String applicationId)` | As the interface. |
 | `byEntityId` | `Future<TomSamlServiceProvider?> byEntityId(TomOidcIssuer issuer, String entityId)` | As the interface. |
 | `byId` | `Future<TomSamlServiceProvider?> byId(TomOidcIssuer issuer, String id)` | As the interface. |
 | `providers` | `Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer)` | As the interface. |
@@ -7402,6 +7430,196 @@ The reference sign-ons, in one process's memory.
 | `record` | `Future<void> record(TomOidcIssuer issuer, TomSamlParticipant participant)` | As the interface. |
 | `ofSession` | `Future<List<TomSamlParticipant>> ofSession(TomOidcIssuer issuer, String sessionId)` | As the interface. |
 | `remove` | `Future<void> remove(TomOidcIssuer issuer, String sessionId, {String? serviceProvider})` | As the interface. |
+
+### TomSamlSingleSignOn
+
+The identity provider's single sign-on service (SAML Profiles 2.0, section
+4.1): SP-initiated over the HTTP-Redirect and the HTTP-POST binding,
+IdP-initiated, answered by the HTTP-POST binding. In
+`authentication/saml_single_sign_on.dart`.
+
+#### Constructors
+
+```dart
+const TomSamlSingleSignOn(TomSamlIdentityProvider identityProvider)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `identityProvider` | `TomSamlIdentityProvider` | The identity provider it serves. |
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `handle` | `Future<Response> handle(Request request, String segment)` | `GET` (Redirect) or `POST` (POST binding) `/t/<segment>/saml/sso`: the request checked, the user signed in, the response posted — or the error page, or a status response. |
+| `start` | `Future<Response> start(Request request, String segment, String providerId)` | `GET /t/<segment>/saml/start/<provider>`: an unsolicited response, where the provider's `idpInitiated` is on. |
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `postForm` | `static Response postForm(String destination, String xml, {String? relayState, String parameter = 'SAMLResponse'})` | The HTTP-POST binding's page: the form posting `xml` (and `RelayState`) to `destination`, submitted by the one script its content security policy admits; never cached, framed or referred. |
+| `readForm` | `static Future<Map<String, String>> readForm(Request request)` | A form-urlencoded body, each parameter once; `saml.request.malformed` otherwise. |
+
+### TomSamlSignOnResponse
+
+The `Response` documents of a sign-on before their signatures (abstract final
+class).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `basicNameFormat` | `static const String basicNameFormat` | `urn:oasis:names:tc:SAML:2.0:attrname-format:basic`. |
+| `uriNameFormat` | `static const String uriNameFormat` | `urn:oasis:names:tc:SAML:2.0:attrname-format:uri`, for a name holding `:`. |
+| `build` | `static XmlDocument build({required String issuer, required String serviceProvider, required String destination, required String? inResponseTo, required String nameId, required TomSamlNameIdFormat nameIdFormat, required DateTime authnInstant, required String authnContextClass, required String sessionIndex, required Map<String, List<String>> attributes, required DateTime now, required Duration lifetime})` | A `Response` with exactly one `Assertion`: fresh ids, `InResponseTo` where given, the NameID, a bearer confirmation and `Conditions` for `lifetime` to the audience, an `AuthnStatement`, the attributes. |
+| `buildStatus` | `static XmlDocument buildStatus({required String issuer, required String destination, required String? inResponseTo, required String status, String? secondStatus, required DateTime now})` | A `Response` carrying only a status. |
+
+### TomSamlStatus
+
+The SAML 2.0 status codes (abstract final class).
+
+#### Static Properties
+
+| Property | Value |
+| --- | --- |
+| `success` | `urn:oasis:names:tc:SAML:2.0:status:Success` |
+| `requester` | `urn:oasis:names:tc:SAML:2.0:status:Requester` |
+| `responder` | `urn:oasis:names:tc:SAML:2.0:status:Responder` |
+| `authnFailed` | `urn:oasis:names:tc:SAML:2.0:status:AuthnFailed` |
+| `requestDenied` | `urn:oasis:names:tc:SAML:2.0:status:RequestDenied` |
+| `noPassive` | `urn:oasis:names:tc:SAML:2.0:status:NoPassive` |
+| `invalidNameIdPolicy` | `urn:oasis:names:tc:SAML:2.0:status:InvalidNameIDPolicy` |
+
+### TomSamlStatusRefusal
+
+A sign-on refused with a SAML status (`extends TomSamlException`): a
+`Response` carrying the status is posted instead of an assertion.
+
+#### Constructors
+
+```dart
+TomSamlStatusRefusal(String key, String status, String? secondStatus, String message)
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `status` | `String` | The top-level status code. |
+| `secondStatus` | `String?` | The second-level status code. |
+
+| Key | Raised when |
+| --- | --- |
+| `saml.sso.no_passive` | `IsPassive`, and the user must interact (`NoPassive`). |
+| `saml.sso.authn_failed` | The sign-in was refused (`AuthnFailed`). |
+| `saml.sso.access_denied` | The user has no access to the provider's application (`RequestDenied`). |
+| `saml.sso.name_id_policy` | A `NameIDPolicy` format the provider is not registered for (`InvalidNameIDPolicy`). |
+| `saml.sso.name_id_unavailable` | The user has no value for the provider's NameID (`InvalidNameIDPolicy`). |
+
+### TomSamlAuthnContext
+
+The authentication context classes the identity provider names (abstract
+final class).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `passwordProtectedTransport` | `static const String passwordProtectedTransport` | A password over a protected transport. |
+| `multiFactor` | `static const String multiFactor` | `https://refeds.org/profile/mfa`. |
+| `unspecified` | `static const String unspecified` | Unspecified. |
+| `secondFactors` | `static const Set<String> secondFactors` | The `amr` values that are a second factor. |
+| `classOf` | `static String classOf(TomOidcAuthenticatedUser user)` | The `acr`, else multi-factor, else a protected password, else unspecified. |
+
+### TomSamlNameIds
+
+The NameIDs the identity provider issues (abstract final class).
+
+#### Static Members
+
+| Member | Signature | Description |
+| --- | --- | --- |
+| `persistent` | `static String persistent(List<int> secret, String subject, String entityId)` | HMAC-SHA256 of subject and entity id under `secret`, base64url without padding. |
+| `transient` | `static String transient()` | A fresh transient NameID. |
+| `randomId` | `static String randomId()` | An `xs:ID`: `_` and 32 hexadecimal digits. |
+
+### TomSamlSignOnRefusal
+
+A sign-on refused with the error page.
+
+#### Constructors
+
+```dart
+const TomSamlSignOnRefusal({required String key, required String message, TomOidcIssuer? issuer, String? serviceProvider})
+```
+
+#### Properties
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `key` | `String` | The refusal's key. |
+| `message` | `String` | What the page may show: the client message of the refusal. |
+| `issuer` | `TomOidcIssuer?` | The issuer asked. |
+| `serviceProvider` | `String?` | The provider's entity id, when known. |
+
+### TomSamlErrorPages
+
+The pages a refused sign-on is answered with, never a message to the provider
+(abstract interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `refused` | `Future<Response> refused(TomSamlSignOnRefusal refusal)` | The page of `refusal`. |
+
+### TomPlainTextSamlErrorPages
+
+The reference pages: a plain-text `400` naming the key, never cached.
+
+#### Constructors
+
+```dart
+const TomPlainTextSamlErrorPages()
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `refused` | `Future<Response> refused(TomSamlSignOnRefusal refusal)` | The page. |
+
+### TomSamlNameIdSecrets
+
+The secret a tenant's persistent NameIDs are derived under (abstract
+interface class).
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `secretFor` | `Future<List<int>> secretFor(TomOidcIssuer issuer)` | The issuer's secret, at least 32 bytes. |
+
+### TomDerivedSamlNameIdSecrets
+
+The reference secrets: each tenant's HMAC-SHA256 of the tenant id under one
+installation secret of at least 32 bytes.
+
+#### Constructors
+
+```dart
+TomDerivedSamlNameIdSecrets(List<int> secret)
+```
+
+#### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| `secretFor` | `Future<List<int>> secretFor(TomOidcIssuer issuer)` | The tenant's secret. |
 
 ### TomJweException
 

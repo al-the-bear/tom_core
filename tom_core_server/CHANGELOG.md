@@ -1,5 +1,30 @@
 ## Unreleased
 
+### Added — the SAML identity provider's single sign-on
+
+- **`TomSamlSingleSignOn`** (`authentication/saml_single_sign_on.dart`),
+  mounted by `TomSamlIdentityProvider`: `GET` (HTTP-Redirect) and `POST`
+  (HTTP-POST) `<issuer>/saml/sso` take an `AuthnRequest` — its provider,
+  signature, `Destination`, `IssueInstant`, one-time `ID` and assertion
+  consumer service checked, a refusal answered with the error page
+  (`TomSamlErrorPages`) and nothing posted — sign the user in through the
+  user-authentication hook (`ForceAuthn`, `IsPassive`), and post one assertion
+  (`TomSamlSignOnResponse`) by the HTTP-POST binding (`postForm`, its content
+  security policy admitting only that form), signed with the tenant's active
+  key and encrypted where the provider wants it; a refusal the provider can
+  be told is a SAML status (`TomSamlStatusRefusal`). `GET
+  <issuer>/saml/start/<provider>` is the IdP-initiated sign-on, where the
+  provider takes it. NameIDs (`TomSamlNameIds`): persistent as a pairwise
+  HMAC under the tenant's secret (`TomSamlNameIdSecrets`,
+  `TomDerivedSamlNameIdSecrets`), transient, emailAddress, unspecified; the
+  authentication context from the sign-in (`TomSamlAuthnContext`). Each
+  sign-on is recorded with the user's session for single logout.
+- `TomSamlServiceProvider.wantResponsesSigned`;
+  `TomSamlServiceProviderRegistry.applicationEnabled` (the memory registry's
+  `disableApplication` / `enableApplication`); `TomSamlIdentityProvider`'s
+  `errorPages`, `nameIdSecrets`, `protocolState`, `clockSkew` and
+  `requestLifetime`.
+
 ### Added — the SAML identity provider: the protocol feature, its hooks and the signed metadata
 
 - **`TomSamlIdentityProvider`** (`authentication/saml_identity_provider.dart`),

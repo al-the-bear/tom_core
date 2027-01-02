@@ -30,7 +30,9 @@ import '../endpoints/protocol_feature.dart';
 import '../ratelimit/rate_limit.dart';
 import '../ratelimit/rate_limit_operations.dart';
 import 'authorization_server_hooks.dart';
+import 'protocol_state.dart';
 import 'saml_identity_provider_hooks.dart';
+import 'saml_single_sign_on.dart';
 import 'saml_provider.dart';
 import 'saml_tenant_keys.dart';
 import 'saml_xml_signature.dart';
@@ -51,7 +53,13 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
     this.claims = const TomMapSamlClaimsProvider({}),
     TomSamlParticipants? participants,
     this.metadataValidity = const Duration(days: 7),
-  }) : serviceProviders =
+    this.errorPages = const TomPlainTextSamlErrorPages(),
+    this.nameIdSecrets,
+    TomProtocolStateStore? protocolState,
+    this.clockSkew = const Duration(seconds: 60),
+    this.requestLifetime = const Duration(minutes: 5),
+  }) : protocolState = protocolState ?? TomMemoryProtocolStateStore(),
+       serviceProviders =
            serviceProviders ?? TomMemorySamlServiceProviderRegistry(),
        protocolSwitch = protocolSwitch ?? TomStaticSamlIdentityProviderSwitch(),
        participants = participants ?? TomMemorySamlParticipants();
@@ -64,6 +72,7 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
     'metadata': 'saml/metadata',
     'sso': 'saml/sso',
     'slo': 'saml/slo',
+    'start': 'saml/start',
   };
 
   /// The content type of SAML metadata (SAML Metadata 2.0, appendix A).
@@ -103,6 +112,24 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
   /// How long published metadata is valid (`validUntil`).
   final Duration metadataValidity;
 
+  /// The pages a refused sign-on is answered with.
+  final TomSamlErrorPages errorPages;
+
+  /// The secrets persistent NameIDs are derived under; `null`: a provider of
+  /// the persistent format is refused (`saml.sso.no_name_id_secret`).
+  final TomSamlNameIdSecrets? nameIdSecrets;
+
+  /// Where the ids of answered requests are kept, each accepted once; one
+  /// process's memory unless a shared store is given (a cluster needs
+  /// `TomSqlProtocolStateStore`).
+  final TomProtocolStateStore protocolState;
+
+  /// The clock skew allowed between the provider and this server.
+  final Duration clockSkew;
+
+  /// How long after its `IssueInstant` a request is answered.
+  final Duration requestLifetime;
+
   @override
   String get name => featureName;
 
@@ -112,10 +139,85 @@ class TomSamlIdentityProvider extends TomProtocolFeature {
       '/t/<segment>/${paths['metadata']}',
       (Request request, String segment) => metadataResponse(segment),
     );
+    for (final method in ['GET', 'POST']) {
+      router.add(
+        method,
+        '/t/<segment>/${paths['sso']}',
+        (Request request, String segment) =>
+            TomSamlSingleSignOn(this).handle(request, segment),
+      );
+    }
+    router.get(
+      '/t/<segment>/${paths['start']}/<provider>',
+      (Request request, String segment, String provider) =>
+          TomSamlSingleSignOn(this).start(request, segment, provider),
+    );
   }
+
+  static const Map<String, Object?> _segment = {
+    'name': 'segment',
+    'in': 'path',
+    'required': true,
+    'schema': {'type': 'string'},
+  };
 
   @override
   Map<String, Map<String, Object?>> get openApiPaths => {
+    '/t/{segment}/${paths['sso']}': {
+      for (final method in ['get', 'post'])
+        method: {
+          'operationId': '${TomSamlOperations.singleSignOn}_$method',
+          'summary':
+              'The single sign-on service: an AuthnRequest by the '
+              '${method == 'get' ? 'HTTP-Redirect' : 'HTTP-POST'} binding, '
+              'answered by the HTTP-POST binding.',
+          'parameters': [_segment],
+          'responses': {
+            '200': {
+              'description':
+                  'The form posting the Response to the assertion consumer '
+                  'service, or the sign-in page.',
+            },
+            '400': {'description': 'The error page of a refused request.'},
+            '404': {
+              'description':
+                  'No issuer at this path, or its SAML identity provider is '
+                  'off.',
+            },
+          },
+        },
+    },
+    '/t/{segment}/${paths['start']}/{provider}': {
+      'get': {
+        'operationId': '${TomSamlOperations.singleSignOn}_start',
+        'summary':
+            'An IdP-initiated sign-on: an unsolicited Response to the '
+            'provider, where its IdP-initiated sign-on is on.',
+        'parameters': [
+          _segment,
+          {
+            'name': 'provider',
+            'in': 'path',
+            'required': true,
+            'schema': {'type': 'string'},
+          },
+          {
+            'name': 'RelayState',
+            'in': 'query',
+            'required': false,
+            'schema': {'type': 'string'},
+          },
+        ],
+        'responses': {
+          '200': {'description': 'The form posting the Response.'},
+          '400': {'description': 'The error page of a refused sign-on.'},
+          '404': {
+            'description':
+                'No issuer at this path, or its SAML identity provider is off.',
+          },
+        },
+      },
+    },
     '/t/{segment}/${paths['metadata']}': {
       'get': {
         'operationId': TomSamlOperations.metadata,

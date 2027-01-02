@@ -386,7 +386,11 @@ void main() {
       addTearDown(TomProtocolFeatures.reset);
       expect(TomProtocolFeatures.current.single.name, 'saml-identity-provider');
       final paths = identityProvider.openApiPaths;
-      expect(paths.keys, ['/t/{segment}/saml/metadata']);
+      expect(paths.keys, {
+        '/t/{segment}/saml/metadata',
+        '/t/{segment}/saml/sso',
+        '/t/{segment}/saml/start/{provider}',
+      });
       expect(
         (paths['/t/{segment}/saml/metadata']!['get']! as Map)['operationId'],
         TomSamlOperations.metadata,

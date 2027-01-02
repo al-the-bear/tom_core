@@ -488,6 +488,17 @@ access rules as a user.
 | `TomSamlParticipant` | class | One sign-on to a provider within a session |
 | `TomSamlParticipants` | abstract interface class | The sign-ons each session holds |
 | `TomMemorySamlParticipants` | class | The reference sign-ons, in memory |
+| `TomSamlSingleSignOn` | class | The identity provider's single sign-on service: SP-initiated by either binding, IdP-initiated, answered by the HTTP-POST binding |
+| `TomSamlSignOnResponse` | abstract final class | The `Response` documents of a sign-on: one assertion, or a status |
+| `TomSamlStatus` | abstract final class | The SAML 2.0 status codes |
+| `TomSamlStatusRefusal` | class | A sign-on refused with a SAML status posted to the provider |
+| `TomSamlAuthnContext` | abstract final class | The authentication context class of a sign-in, from its `acr` and `amr` |
+| `TomSamlNameIds` | abstract final class | The persistent, transient and random ids the identity provider issues |
+| `TomSamlSignOnRefusal` | class | A sign-on refused with the error page: its key and message |
+| `TomSamlErrorPages` | abstract interface class | The pages a refused sign-on is answered with |
+| `TomPlainTextSamlErrorPages` | class | The reference error pages: a plain-text `400` naming the key |
+| `TomSamlNameIdSecrets` | abstract interface class | The secret a tenant's persistent NameIDs are derived under |
+| `TomDerivedSamlNameIdSecrets` | class | The reference secrets, derived per tenant from one installation secret |
 | `TomJwe` | abstract final class | JSON Web Encryption, `RSA-OAEP-256` and `A256GCM`, compact |
 | `TomJweException` | class | A JWE that cannot be made or opened; `jwe.*` |
 | `TomApplicationEncryptionKeys` | abstract interface class | The applications' registered encryption keys; an application with one has its authorization token encrypted to it |
@@ -4146,6 +4157,8 @@ Its hooks, each with a reference implementation:
 | `TomSamlUserAuthentication` | `TomFixedSamlUserAuthentication`, `TomCallbackSamlUserAuthentication` | The user's sign-in for a sign-on, and whether they may reach the provider's application |
 | `TomSamlClaimsProvider` | `TomMapSamlClaimsProvider` | The claims an assertion's attributes are mapped from; only what the provider's mapping names is sent |
 | `TomSamlParticipants` | `TomMemorySamlParticipants` | The sign-ons each session holds, which single logout reads |
+| `TomSamlNameIdSecrets` | `TomDerivedSamlNameIdSecrets` | The secret persistent NameIDs are derived under; none, no persistent NameID is issued |
+| `TomSamlErrorPages` | `TomPlainTextSamlErrorPages` | The page a refused sign-on is answered with |
 
 **The metadata.** `GET /t/<segment>/saml/metadata` answers the tenant's
 identity-provider metadata as `application/samlmetadata+xml`: an
@@ -4160,11 +4173,82 @@ the HTTP-Redirect and the HTTP-POST binding. The whole document is signed with
 the tenant's active key (an enveloped signature on the `EntityDescriptor`,
 RSA-SHA256, or ECDSA-SHA256 for an EC key, its certificate in `KeyInfo`). An
 unknown segment and a switched-off tenant answer `404`; a tenant without an
-active key answers `503`. The single sign-on and single logout services the
-metadata names are not served yet: the feature mounts the metadata route only.
-The metadata validates against the OASIS SAML 2.0
+active key answers `503`. The single logout service the metadata names is not
+served yet. The metadata validates against the OASIS SAML 2.0
 metadata schema (`test/saml_identity_provider_test.dart`, with the schemas in
 `test/fixtures/saml_schema/`).
+
+**Single sign-on.** `GET <issuer>/saml/sso` takes an `AuthnRequest` by the
+HTTP-Redirect binding, `POST <issuer>/saml/sso` by the HTTP-POST binding
+(`TomSamlSingleSignOn`), each read through `TomSamlXml.parse`. The request is
+trusted before anything is asked of the user: its `Issuer` names a registered,
+active provider of an enabled application; a signature — required where the
+provider or the tenant requires signed requests, verified wherever one is
+present — verifies against the provider's signing certificates (the query
+signature of the Redirect binding, the enveloped signature of the POST one);
+`Destination` is this endpoint (and present on a signed request);
+`IssueInstant` lies within `requestLifetime` (five minutes) and `clockSkew`
+(sixty seconds); the assertion consumer service it names by URL or index is
+registered and of the HTTP-POST binding, else the provider's default one. A
+request that fails any of these is answered with the error page
+(`TomSamlErrorPages`, a plain-text `400` naming the key by default) and audited
+`saml.signOnRefused` with its key; nothing goes to the provider.
+
+The user then signs in through `userAuthentication` (`TomSamlUserAuthentication`)
+with the request's `ForceAuthn`, `IsPassive` and requested authentication
+contexts. A sign-in page it answers is returned as it is, the request still
+unanswered, so the page sends the browser back with it. Once the user is signed
+in, the request's `ID` is accepted once per provider in `protocolState`
+(`saml.sso.replayed` for a second time), and the hook says whether the user has
+access to the provider's application. What the provider can be told goes back
+as a SAML status in a signed `Response` without an assertion: `NoPassive`
+(`saml.sso.no_passive`), `AuthnFailed` (`saml.sso.authn_failed`),
+`RequestDenied` (`saml.sso.access_denied`), `InvalidNameIDPolicy` for a
+`NameIDPolicy` the provider is not registered for (`saml.sso.name_id_policy`)
+or a NameID the user has no value for (`saml.sso.name_id_unavailable`).
+
+**The response** (`TomSamlSignOnResponse`) is a `samlp:Response` with exactly
+one `saml:Assertion`: the tenant's issuer, a fresh `ID` each, `InResponseTo`
+the request (absent for an IdP-initiated sign-on), `Destination` and
+`Recipient` the assertion consumer service, a bearer `SubjectConfirmation`, a
+validity from now for the tenant's assertion lifetime (five minutes by
+default) restricted to the provider's entity id, an `AuthnStatement` with the
+sign-in's time, a fresh `SessionIndex` and its authentication context class
+(`TomSamlAuthnContext`: the session's `acr`, else the REFEDS MFA profile for a
+second factor in its `amr`, else `PasswordProtectedTransport` for `pwd`), and an
+`AttributeStatement` of only the claims the provider's attribute mapping
+names (a name with `:` in the URI name format, else the basic one). The NameID
+(`TomSamlNameIds`) is the provider's format: **persistent**, the HMAC-SHA256 of
+the subject and the provider's entity id under the tenant's NameID secret
+(`nameIdSecrets`, `TomDerivedSamlNameIdSecrets` from one installation secret)
+— stable for the provider, different for every other, never the account id;
+**transient**, fresh each sign-on; **emailAddress**, the verified address; or
+**unspecified**, the claim `nameIdAttribute` names. The assertion is signed with
+the tenant's active key where the provider wants signed assertions (the
+default), then encrypted to its encryption certificate where it wants
+encrypted ones (`TomXmlEncryption.encryptAssertion`); the response is signed
+where the provider wants that (`wantResponsesSigned`) and always when the
+assertion is not.
+
+It goes out by the HTTP-POST binding (`TomSamlSingleSignOn.postForm`): a page
+whose form posts `SAMLResponse` and `RelayState` to the assertion consumer
+service, submitted by the one script its content security policy admits
+(`script-src` with the script's hash, `form-action` the assertion consumer
+service, `default-src 'none'`, no framing), never cached and never referred.
+The sign-on is recorded with the user's session in `participants` (its
+session index, NameID and provider), which single logout reads, and audited
+`saml.signOn`.
+
+**IdP-initiated.** `GET <issuer>/saml/start/<provider>` — from the tenant's
+application list, with an optional `RelayState` — sends an unsolicited
+response (no `InResponseTo`) to the provider registered under that id, at its
+default assertion consumer service, only where its `idpInitiated` is on
+(`saml.sso.idp_initiated_off` otherwise).
+
+A configuration that cannot answer is an error page too:
+`saml.sso.not_configured` (no user authentication), `saml.sso.no_signing_key`,
+`saml.sso.no_name_id_secret` (a persistent NameID without `nameIdSecrets`),
+`saml.sso.no_encryption_certificate`.
 
 ### Security notes
 
@@ -4274,6 +4358,12 @@ testkit :test --profile sso
 | `saml.xml.unbound_prefix` | The XML uses a namespace prefix it never declares, so it cannot be canonicalised. |
 | `saml.request.malformed` · `saml.request.doctype` | A request (`AuthnRequest`, `LogoutRequest`) is not base64, not DEFLATE, too large decoded or inflated, not UTF-8, not XML or not of the kind expected, or declares a document type or an entity. |
 | `saml.redirect.malformed` | A query of the HTTP-Redirect binding carries a parameter twice, no message or both a request and a response, or a value that is not URL-encoded. |
+| `saml.sso.missing_issuer` · `saml.sso.unknown_provider` · `saml.sso.provider_disabled` · `saml.sso.application_disabled` | The identity provider's single sign-on: the request names no provider, an unregistered one, or one that (or whose application) is disabled. Answered with the error page. |
+| `saml.sso.wrong_destination` · `saml.sso.stale` · `saml.sso.missing_id` · `saml.sso.replayed` | The request is addressed elsewhere, issued outside the request lifetime and clock skew, carries no `ID`, or was answered before. Answered with the error page. |
+| `saml.sso.unknown_acs` · `saml.sso.unsupported_binding` | The assertion consumer service is not registered, or not of the HTTP-POST binding. Answered with the error page. |
+| `saml.sso.idp_initiated_off` | An IdP-initiated start for a provider that takes none. Answered with the error page. |
+| `saml.sso.not_configured` · `saml.sso.no_signing_key` · `saml.sso.no_name_id_secret` · `saml.sso.no_encryption_certificate` | The identity provider cannot answer: no user authentication, no active signing key, no NameID secret, no encryption certificate where one is wanted. Answered with the error page. |
+| `saml.sso.no_passive` · `saml.sso.authn_failed` · `saml.sso.access_denied` · `saml.sso.name_id_policy` · `saml.sso.name_id_unavailable` | Answered to the provider as a SAML status (`TomSamlStatusRefusal`): `NoPassive`, `AuthnFailed`, `RequestDenied`, `InvalidNameIDPolicy`. |
 | `saml.response.malformed` · `saml.response.doctype` · `saml.response.wrong_destination` · `saml.response.wrong_request` · `saml.response.wrong_issuer` · `saml.response.status_not_success` · `saml.response.encrypted_unsupported` · `saml.response.assertion_count` | The response itself was refused. |
 | `saml.assertion.unsigned` · `saml.assertion.missing_subject` · `saml.assertion.no_bearer_confirmation` · `saml.assertion.not_yet_valid` · `saml.assertion.expired` · `saml.assertion.wrong_audience` | The assertion was refused. |
 | `saml.encryption.malformed` · `saml.encryption.unsupported_algorithm` · `saml.encryption.undecryptable` | An encrypted assertion is malformed, uses an algorithm outside the profile, or does not decrypt under any service-provider key. |
@@ -6903,7 +6993,10 @@ notes](#security-notes).
 
 ### `TomSamlIdentityProvider` / `TomSamlIdentityProviderMetadata` and their hooks
 
-The SAML identity provider as a protocol feature, its metadata builder, and
+The SAML identity provider as a protocol feature, its metadata builder, its
+single sign-on service (`TomSamlSingleSignOn`, `TomSamlSignOnResponse`,
+`TomSamlStatus`, `TomSamlStatusRefusal`, `TomSamlAuthnContext`,
+`TomSamlNameIds`, the error pages and the NameID secrets), and
 the hooks it runs on — the service-provider registry, the switch, the
 settings, the signing keys, the audit sink, the rate-limit classes, the user
 sign-in, the claims and the sessions' sign-ons. See [The SAML identity
@@ -7199,42 +7292,42 @@ and `TomSessionCookieException` both refusals. See
 
 | Dependency | Kind | Imported by | For |
 | --- | --- | --- | --- |
-| `dart:async` | dart | 7 of 87 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
+| `dart:async` | dart | 7 of 88 files | `Future`, `FutureOr`, the `Timer` the server principal's renewal is scheduled on, the `Completer` that serialises a recovery code's spend per account, the `Timer` a tenant key-encryption key's background renewal runs on, and the zone that carries a SCIM request's actor and context |
 | `dart:collection` | dart | `workload_identity_sign_in.dart` | `LinkedHashMap`, the workload-identity cache in insertion order, the oldest evicted first |
-| `dart:convert` | dart | 62 of 87 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
+| `dart:convert` | dart | 64 of 88 files | `base64`, `base64Url`, `json`, `jsonDecode`, `jsonEncode`, `utf8` |
 | `dart:ffi` | dart | `server_identity.dart` | `DynamicLibrary`, `Pointer`: libc's `chmod`, making the identity key file its owner's alone on an image without a chmod program |
-| `dart:io` | dart | 8 of 87 files | `File`, reading the configured key and certificate files, writing an identity export and reading the IP location database; `InternetAddress`, parsing the addresses an IP location and an anonymizing-network list are looked up for; `ZLibCodec` and `RawZLibFilter`, deflating a SAML message for the redirect binding and inflating one within a size bound; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
-| `dart:math` | dart | 17 of 87 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, for a server-side session's id, cookie secret and refresh tokens, and for a pending sign-in's id |
-| `dart:typed_data` | dart | 18 of 87 files | `Uint8List`, `ByteData`, `BytesBuilder` |
-| `crypto` | package | 20 of 87 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
-| `dart_jsonwebtoken` | package | 8 of 87 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
+| `dart:io` | dart | 8 of 88 files | `File`, reading the configured key and certificate files, writing an identity export and reading the IP location database; `InternetAddress`, parsing the addresses an IP location and an anonymizing-network list are looked up for; `ZLibCodec` and `RawZLibFilter`, deflating a SAML message for the redirect binding and inflating one within a size bound; `SocketException` and `HandshakeException`, a tenant key service that does not answer |
+| `dart:math` | dart | 18 of 88 files | `Random`, `exp`, and `pow` / `min` for the send pace's doubling interval; `Random.secure` for the unusable signing key a verify-only server holds, for an API key's id and secret, for a device-key challenge, for a session's CSRF token, for a server-side session's id, cookie secret and refresh tokens, and for a pending sign-in's id |
+| `dart:typed_data` | dart | 18 of 88 files | `Uint8List`, `ByteData`, `BytesBuilder` |
+| `crypto` | package | 22 of 88 files | `sha256` and `sha512`, for the JWK thumbprint a key id is, the hashes of a server-side session's cookie secret and refresh token, the cache key of a workload's proof, the body digest a key-signed request signs, the API-key secret digest, the recovery-code digest, the SCIM bearer-secret digests, the PKCE code challenge, the key a one-time protocol entry is stored under, the SAML handoff-code digest and XML Signature digests, the persistent SAML NameID and its per-tenant secret (HMAC-SHA256), the hash of the POST binding's submitting script, the interim-token fingerprint an attempt store keys on, the delivered-code digest, and the WebAuthn RP id hash, client-data hash and user handle |
+| `dart_jsonwebtoken` | package | 8 of 88 files | `jwt.JWT.verify`, `jwt.JWTAlgorithm`, `jwt.RSAPrivateKey` / `jwt.RSAPublicKey`, `jwt.ECPrivateKey` / `jwt.ECPublicKey`, `jwt.EdDSAPrivateKey` / `jwt.EdDSAPublicKey`, `jwt.SecretKey`, and `toJWK` for the published set; the PEM readers a tenant key is imported with; reading an application's RSA JWK |
 | `ffi` | package | `server_identity.dart` | `Utf8`, `toNativeUtf8`, `malloc`: the path handed to `chmod` |
 | `http` | package | `anonymizing_networks.dart`, `client_credentials.dart`, `oauth_flow.dart`, `oauth_id_token.dart`, `uam_guest_authentication.dart` | `http.dart`, `http.get`, `http.post`; `http.BaseClient`, through which a provider's key set is fetched over the OAuth transport; the guest rights' call to Tom UAM; `http.Client`, through which the anonymizing-network lists are fetched |
 | `meta` | package | `tenant_kek_material.dart`, `tenant_key_encryption.dart`, `tenant_keys.dart` | `@immutable` on a tenant key's public description and on the key check |
-| `pointycastle` | package | 14 of 87 files | RSA PKCS#1 v1.5 and ECDSA P-256 signing and verification for XML Signature and the redirect binding, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
-| `shelf` | package | 18 of 87 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
+| `pointycastle` | package | 14 of 88 files | RSA PKCS#1 v1.5 and ECDSA P-256 signing and verification for XML Signature and the redirect binding, ECDSA P-256 and RSA PKCS#1 v1.5 signature verification for passkeys, and the software authenticator's key generation and signing; deriving a signing key's public half; generating a tenant's RSA and P-256 keys; RSA-OAEP and AES-GCM / AES-CBC for XML Encryption and JWE |
+| `shelf` | package | 19 of 88 files | `Request` and `Response` (a workload's `Authorization` header is read from the `Request`) — the SCIM endpoints read the raw request and answer in `application/scim+json`; `Response`, which the JSON Web Key Set and SAML metadata endpoints answer with directly to set their content type — and, for the key set, its cache header; the session cookie reads a request's `Cookie` header and adds `Set-Cookie` to a response; a key-signed request's header and path are read from the `Request` |
 | `shelf_router` | package | `authorization_server.dart`, `saml_identity_provider.dart` | `Router`, on which the authorization server and the SAML identity provider mount their routes |
 | `tom_core_cloud_credentials` | package | `oauth_id_token.dart`, `sql_authentication_stores.dart`, `workload_identity_sign_in.dart`, `workload_replay_guard_sql.dart` | `TomJsonWebKeySet` and `TomJsonWebKey`, which fetch, cache and verify with an OpenID Connect provider's keys; `TomWorkloadIdentityVerifier`, `TomWorkloadIdentity`, `TomWorkloadIdentityException`: the verified identities a workload is admitted by; `TomWorkloadReplayGuard` and `TomMemoryWorkloadReplayGuard`, the seam and default of the shared replay guard |
-| `tom_core_kernel` | package | 78 of 87 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
+| `tom_core_kernel` | package | 79 of 88 files | `TomPrincipal`, `TomAccessControlDefinition`, `TomBearerAuthentication`, `TomServerJwtToken`, the 2FA wire types `Tom2FAChallenge` / `Tom2FAClaims` / `Tom2FAPendingEnrolment` / `Tom2FAEnrolmentClaims`, the `Tom2FAMethodDescriptor` every adaptor describes itself with, the `TomTotp` derivation primitives, `TomServerPrincipal` (the holder server self-login installs into), the wire types `TomAuthenticationMessage` / `TomAuthenticationResult`, `TomResilientClient` (the OAuth transport's client), and tom_crypto's `TomSignatures`, re-exported, which verifies a device key's signature. The 2FA types live there and not here because the server writes them and the client reads them |
 | `tom_core_secrets` | package | `password_peppers.dart`, `server_identity.dart`, `tenant_key_encryption.dart` | `TomSecrets.substitute`, which resolves the `secret:` references among the pepper keys; `TomKeyEncryptionKey` and `TomKeyEncryptionKeyKinds`, a tenant's own key-encryption key and the factories that build it |
-| `xml` | package | `saml_flow.dart`, `saml_identity_provider.dart`, `saml_provider.dart`, `saml_tenant_keys.dart`, `saml_xml_signature.dart`, `xml_encryption.dart` | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
+| `xml` | package | 7 of 88 files | `XmlDocument`, `XmlElement`, parsing SAML responses and metadata, and the node walk exclusive canonicalization is written over |
 | `yaml` | package | `identity_export.dart` | `loadYaml`, reading an identity export's manifest (JSON or YAML) |
-| [audit](audit.md) | module | 8 of 87 files | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change; `TomAuditTrail.recordAction` with `TomAuditOutcome.denied`, the record of a blocked sign-in and a denied callout |
+| [audit](audit.md) | module | 9 of 88 files | `TomAuditOutcome`, the outcome of a protocol event, and `TomAuditTrail.recordAction`, where `TomAuditTrailOidcAuditSink` records it; `TomAuditTrail.recordAction`, `TomAuditAction` and `TomAuditOutcome` — the record of a switch of the sign-in organization (`session.organizationSwitched`); `TomAuditTrail.record`, `TomAuditRecord` and `TomAuditActor`, the default record of a SCIM change; `TomAuditTrail.recordAction` with `TomAuditOutcome.denied`, the record of a blocked sign-in and a denied callout |
 | [authorization](authorization.md) | module | `authentication_server.dart`, `identity_export.dart`, `token_endpoint.dart` | `TomAuthorizationCache.isRevoked`, which a session's renewal asks of the token it presents and the authorization server of an access token it reads; `TomPrincipalResourceGrant` and `TomPrincipalDelegation`, the rows the identity export reads |
 | [cache](cache.md) | module | `api_keys.dart`, `scim_service.dart`, `sessions.dart`, `token_status_endpoints.dart`, `uam_guest_authentication.dart` | `TomCacheEpochs` and `TomCacheEpochTag`, the tenant's `rights` epoch a guest's cached rights are tagged with; `TomCacheInvalidator.endSession` and `revokeTenant`, which carry the end of a session or of a tenant's sessions to every node, and `revokeToken`, which carries an access token revoked at the revocation endpoint; `TomCacheInvalidator.revokePrincipal`, the default revocation a SCIM deprovisioning change calls; `TomCache` and `TomCacheManager` for the node's API-key lookup cache, and `TomCacheInvalidator.invalidateCacheEntry`, which drops a revoked or rotated key from it |
-| [configuration](configuration.md) | module | 7 of 87 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
-| [datasources](datasources.md) | module | 23 of 87 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_pending_sign_in`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
-| [endpoints](endpoints.md) | module | 8 of 87 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server and the SAML identity provider are |
+| [configuration](configuration.md) | module | 7 of 88 files | `TomBaseServerConfiguration` supplies the JWT fields `installJwtSigning` reads and the service-account fields `TomServiceCredential.fromConfiguration` reads; `isDevelopmentOrTestRuntime` decides whether the sample-key fallback is permitted; `TomServerConfigResourceProvider` and `TomConfigurationException` serve `TomPasswordPepperConfiguration` |
+| [datasources](datasources.md) | module | 23 of 88 files | `TomPrimaryReads` (on the external-identity link and token, the second-factor enrolment, the tenant key and the session row, whose reads stay on the primary; `oauth_identity.dart`, `oauth_tokens.dart`, `two_factor_enrolment.dart`, `tenant_keys.dart`, `session_sql.dart`), `TomDataSource`, `TomDataSourceInfo`, `TomFrameworkTable` (the single declaration of `tom_oauth_state`, `tom_scim_resource`, `tom_service_account`, `tom_api_key`, `tom_key_challenge`, `tom_totp_step`, `tom_two_factor_attempt`, `tom_two_factor_send`, `tom_pending_sign_in`, `tom_workload_proof` and `tom_compromised_key`), `TomSchemaProvisioning` and `sqlInstant` / `parseSqlInstant` |
+| [endpoints](endpoints.md) | module | 8 of 88 files | `TomScimApi` declares its seventeen routes with `@TomEndpoint` and `@TomPublicAccess`; `TomSamlService` binds the identity provider's form post as a `TomMultipartForm` and answers it with a `TomRedirect`; `TomOAuthServer` implements the kernel's `tomOAuthApi` through `@TomApiImplementation`, and `registerFrameworkApis()` registers the contract; `TomJwksService` declares its route with `@TomEndpoint` and `@TomPublicAccess`; the CSRF check admits an origin `TomCors` admits; `TomProtocolFeature`, which the authorization server and the SAML identity provider are |
 | [file_storage](file_storage.md) | module | `anonymizing_networks.dart` | `TomBlobStore`, where the anonymizing-network lists are kept for every node to read |
-| [little_things](little_things.md) | module | 35 of 87 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
+| [little_things](little_things.md) | module | 35 of 88 files | `TomServerException`, the base of `TomLoginException`, `Tom2FAException`, `TomServerSelfLoginException`, `TomOAuthException`, `TomSamlException`, `TomScimException`, `TomSigningKeyException`, `TomJwtKeyException`, `TomApiKeyException`, `TomIdentityExportException`, `TomProtocolStateException`, `TomGuestRightsException`, `TomSessionCookieException`, `TomTenantKeyException`, `TomTenantKekException`, `TomJweException`, `TomSessionException` and `TomStepUpRequiredException` |
 | [messaging](messaging.md) | module | `two_factor_delivered_code.dart` | `TomEmailService` and `TomSmsService` deliver the one-time codes, through `TomTemplatedMessageService.deliverNow` rather than the outbox. A deployment that registers neither can still run TOTP |
-| [object_persistence](object_persistence.md) | module | 16 of 87 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
+| [object_persistence](object_persistence.md) | module | 16 of 88 files | `TomExternalIdentityLink` and `TomUserTwoFactorEnrolment` are ordinary entities over `TomSqlDatasourceRepository`. Neither table is created by the framework; each entity carries its own `createTableSql` for a deployment's migration to run |
 | [preferences](preferences.md) | module | `authentication_server.dart`, `identity_export.dart` | `TomUserPreferences`; `TomUserPreference` and its repository, the rows the identity export reads |
 | [privacy](privacy.md) | module | `two_factor_enrolment.dart` | `TomDataSubject` and `TomPersonal`, which declare `TomUserTwoFactorEnrolment`'s principal and its hint to erasure, export and audit sealing |
 | [ratelimit](ratelimit.md) | module | `authorization_server.dart`, `authorization_server_hooks.dart`, `saml_identity_provider.dart`, `saml_identity_provider_hooks.dart`, `sign_in_decisions.dart` | `TomRateLimits.enforce` and `TomRateLimitedException`, the authorization server's and the SAML identity provider's endpoints counted in their classes; `TomClientAddress` and the rate limits' trusted proxies, from which the sign-in policies read a request's address; `TomRateLimitOperation`, the operations `TomDefaultOidcRateLimitClasses` and `TomDefaultSamlRateLimitClasses` register |
 | [resources](resources.md) | module | `two_factor_delivered_code.dart` | no user-facing text originates in this module |
 | [server](server.md) | module | `scim_endpoints.dart` | `TomEndpointCredentials`, which `TomScimProvisioning.install` claims `/scim/v2/` in |
-| [tenancy](tenancy.md) | module | 8 of 87 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
+| [tenancy](tenancy.md) | module | 8 of 88 files | `TomTenantData`, so a purged tenant's API keys, service accounts and pending sign-ins are deleted; `TomTenancy.runFor`, under which a tenant issuer reads the tenant's keys, a tenant's sessions are read and ended, and its tenants, which a key set's path segment is checked against |
 | [transactions](transactions.md) | module | `application_encryption_keys.dart`, `compromised_keys.dart`, `tenant_keys.dart` | `TomTransactionManager`: a tenant key's rotation runs in one transaction, the compromised-key and application-key tables are created outside the caller's, and an application's key is replaced in one |
 
 - **Server** (this package): `TomServerChannel` carries the default self-login

@@ -10,6 +10,9 @@
 /// issuer.
 library;
 
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart' as pc;
 import 'package:shelf/shelf.dart';
 import 'package:tom_core_kernel/tom_core_kernel.dart';
@@ -106,6 +109,7 @@ class TomSamlServiceProvider {
     this.requireSignedRequests = false,
     this.idpInitiated = false,
     this.active = true,
+    this.wantResponsesSigned = false,
   });
 
   /// The registration's id, unique per tenant — a label that carries no user
@@ -160,6 +164,11 @@ class TomSamlServiceProvider {
   /// Whether it is active; a disabled provider is refused.
   final bool active;
 
+  /// Whether the `Response` around the assertion is signed too. A response
+  /// is always signed when its assertion is not ([wantAssertionsSigned]
+  /// off), so what the provider receives is never unsigned.
+  final bool wantResponsesSigned;
+
   /// The keys its signed requests verify against
   /// ([TomSamlCertificates.verificationKeyOf]).
   List<pc.PublicKey> get signingKeys => [
@@ -208,6 +217,10 @@ abstract interface class TomSamlServiceProviderRegistry {
 
   /// Every provider registered at [issuer].
   Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer);
+
+  /// Whether the application [applicationId] of [issuer] is enabled; a
+  /// provider of a disabled application is refused like a disabled provider.
+  Future<bool> applicationEnabled(TomOidcIssuer issuer, String applicationId);
 }
 
 /// The reference [TomSamlServiceProviderRegistry]: providers in memory, per
@@ -222,6 +235,23 @@ class TomMemorySamlServiceProviderRegistry
 
   /// Removes the provider [id] of [tenant].
   void remove(String id, {String? tenant}) => _byTenant[tenant]?.remove(id);
+
+  final Set<(String?, String)> _disabledApplications = {};
+
+  /// Disables the application [applicationId] of [tenant]: its providers are
+  /// refused.
+  void disableApplication(String applicationId, {String? tenant}) =>
+      _disabledApplications.add((tenant, applicationId));
+
+  /// Enables it again.
+  void enableApplication(String applicationId, {String? tenant}) =>
+      _disabledApplications.remove((tenant, applicationId));
+
+  @override
+  Future<bool> applicationEnabled(
+    TomOidcIssuer issuer,
+    String applicationId,
+  ) async => !_disabledApplications.contains((issuer.tenant, applicationId));
 
   @override
   Future<TomSamlServiceProvider?> byEntityId(
@@ -241,6 +271,48 @@ class TomMemorySamlServiceProviderRegistry
   @override
   Future<List<TomSamlServiceProvider>> providers(TomOidcIssuer issuer) async =>
       List.unmodifiable(_byTenant[issuer.tenant]?.values ?? const []);
+}
+
+// ---------------------------------------------------------------------------
+// Persistent NameIDs
+// ---------------------------------------------------------------------------
+
+/// The secret a tenant's persistent NameIDs are derived under: a persistent
+/// NameID is an HMAC of the subject and the provider's entity id under it
+/// ([TomSamlNameIds.persistent]), so it is stable per provider, differs
+/// between providers and reveals nothing of the account. Changing a tenant's
+/// secret changes every persistent NameID it issued.
+abstract interface class TomSamlNameIdSecrets {
+  /// [issuer]'s secret, at least 32 bytes.
+  Future<List<int>> secretFor(TomOidcIssuer issuer);
+}
+
+/// The reference [TomSamlNameIdSecrets]: each tenant's secret derived from
+/// one installation secret ([secret], at least 32 bytes) as HMAC-SHA256 of
+/// the tenant id — keep the installation secret as a secret of the
+/// deployment (`tom_core_secrets`).
+class TomDerivedSamlNameIdSecrets implements TomSamlNameIdSecrets {
+  /// Over the installation [secret].
+  TomDerivedSamlNameIdSecrets(List<int> secret)
+    : _secret = List.unmodifiable(secret) {
+    if (secret.length < 32) {
+      // throws-outside-family: programmer error — a secret too short to
+      // derive NameIDs under.
+      throw ArgumentError.value(
+        secret.length,
+        'secret',
+        'is shorter than 32 bytes',
+      );
+    }
+  }
+
+  final List<int> _secret;
+
+  @override
+  Future<List<int>> secretFor(TomOidcIssuer issuer) async => crypto.Hmac(
+    crypto.sha256,
+    _secret,
+  ).convert(utf8.encode('saml-name-id:${issuer.tenant ?? ''}')).bytes;
 }
 
 // ---------------------------------------------------------------------------
