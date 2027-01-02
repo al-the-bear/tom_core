@@ -1,4 +1,16 @@
-## Unreleased
+## 1.56.0
+
+### Added — the key set under each issuer, and the sample
+
+- The authorization server serves each issuer's JSON Web Key Set at
+  `<issuer>/.well-known/jwks.json` itself, from the issuer hook's `keySet`
+  (`TomAuthorizationServer.keySetResponse`), so the `jwks_uri` its discovery
+  document names answers with any issuer resolver, not only where
+  `TomTenantJwksServer` is registered.
+- `tom_core_samples/oidc_server_sample`: the authorization server with the
+  reference implementation of every hook — two tenants with their own issuers
+  and keys, a confidential and a public client each, a test user — and its
+  end-to-end suite over HTTP on MariaDB and PostgreSQL.
 
 ### Changed — consents that expire, and upstream second factors counted per source
 

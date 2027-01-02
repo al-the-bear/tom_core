@@ -7566,6 +7566,7 @@ The OAuth 2.0 / OpenID Connect authorization server as a protocol feature, off u
 | `mountRoutes` | `void mountRoutes(Router router)` | Mounts under `/t/<segment>/`: `GET .well-known/openid-configuration`, `GET`/`POST authorize`, `POST token`, `GET`/`POST userinfo`, `POST introspect`, `POST revoke`, `GET`/`POST logout`. |
 | `authenticators` | `List<TomRequestAuthenticator> get authenticators` | Claims the `Basic` scheme for the client credentials. |
 | `discoveryResponse` | `Future<Response> discoveryResponse(String segment)` | The discovery response of the issuer `segment` names; `404` for none. |
+| `keySetResponse` | `Future<Response> keySetResponse(String segment)` | The JSON Web Key Set of the issuer `segment` names — the issuer hook's `keySet`, what its `jwks_uri` names — as `application/jwk-set+json`; `404` for none. |
 | `discovery` | `Future<Map<String, Object?>> discovery(TomOidcIssuer issuer)` | The issuer's discovery document. |
 | `authenticateClient` | `Future<TomOidcClient> authenticateClient(TomOidcIssuer issuer, Request request, Map<String, String> form)` | The client a request authenticates as, by its registered method; throws `TomOidcError` `invalid_client` or `invalid_request`; audited. |
 | `basicCredentials` | `static (String, String)? basicCredentials(String? header)` | The client id and secret of a Basic header (each form-decoded), or `null`. |

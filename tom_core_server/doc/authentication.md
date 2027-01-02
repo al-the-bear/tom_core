@@ -114,6 +114,9 @@ access rules as a user.
   - [RP-initiated logout](#rp-initiated-logout)
   - [One-time protocol state](#one-time-protocol-state)
   - [Client authentication](#client-authentication)
+  - [The sign-in decision point and the pending sign-in](#the-sign-in-decision-point-and-the-pending-sign-in)
+  - [Configuration](#configuration)
+  - [The sample](#the-sample)
 - [Guest logins backed by Tom UAM](#guest-logins-backed-by-tom-uam)
 - [The Client-Credentials Grant](#the-client-credentials-grant)
 - [Service Accounts and API Keys](#service-accounts-and-api-keys)
@@ -4697,7 +4700,9 @@ TomProtocolFeatures.install([
 The issuers are the tenants' issuers of `TomTenantIssuers` whose path is
 `/t/<segment>` ([Tenant Issuers](#tenant-issuers)); each publishes its
 discovery document at `<issuer>/.well-known/openid-configuration` and its key
-set at `<issuer>/.well-known/jwks.json` (served by `TomTenantJwksServer`).
+set at `<issuer>/.well-known/jwks.json` — the feature's own route, answering
+the issuer hook's `keySet` (with `TomTenantOidcIssuerResolver`, what
+`TomTenantJwksServer` publishes too).
 Discovery announces the endpoints under the issuer — `authorize`, `token`,
 `userinfo`, `introspect`, `revoke`, `logout` —, the response type `code`, PKCE
 with `S256` only, the grant types (authorization code, refresh token, client
@@ -5021,6 +5026,85 @@ rate-limit class with the installed `TomRateLimits` and answers a refusal
 `429` with `temporarily_unavailable`. The suite is
 `test/oidc_authorization_server_test.dart`, with the discovery of two real
 tenants' issuers and key sets in `test/tenant_issuers_db_test.dart` (TI-AS).
+
+### The sign-in decision point and the pending sign-in
+
+The authorization server signs users in through its
+`TomOidcUserAuthentication` hook. An installation whose hook signs its users in
+with the framework's own sign-in (`TomAuthenticationServer`) brings what that
+sign-in decides to every authorization; the authorization and token endpoints
+ask the sign-in policies and callouts themselves where a session is renewed or
+reused:
+
+- **The sign-in policies** (`TomSignInPolicy`) are asked after the credential
+  check and before the second factor, again at a refresh (the refresh grant:
+  `login.error.signin.second-factor-required` for a factor the session lacks,
+  the token unspent) and at a single sign-on from another address (the
+  authorization endpoint) — see
+  [Sign-in Policies and Callouts](#sign-in-policies-and-callouts).
+- **The callouts** (`TomSignInCallouts`) are asked before an authorization
+  code's tokens and before a token exchange's (`access_denied` on a denial),
+  never for client credentials.
+- **The pending sign-in** (`TomPendingSignIn`): between the password and the
+  session, the open second-factor challenge, a step-up's challenge and an
+  enrolment are kept on the server and shared by every node
+  (`TomSqlPendingSignInStore`) — see [The pending sign-in](#the-pending-sign-in).
+  A sign-in the authorization endpoint forces (`prompt=login`, a `max_age` or
+  `acr_values` the session does not meet) goes through the installation's
+  sign-in, and so through it.
+- **A second factor proven upstream** counts only where the source's setting
+  allows it — see [A second factor proven upstream](#a-second-factor-proven-upstream).
+
+### Configuration
+
+`TomAuthorizationServer`'s constructor takes the hooks (each defaulting to its
+reference implementation, the client registry to an empty one) and these
+settings:
+
+| Parameter | Default | What |
+| --- | --- | --- |
+| `issuers` | `TomTenantOidcIssuerResolver()` | the issuer hook; the reference reads `TomTenantIssuers.current` |
+| `protocolState` | `TomMemoryProtocolStateStore()` | the one-time state; a cluster passes `TomSqlProtocolStateStore('<data source>')` |
+| `sessions` | `TomSessions.current` | the sessions refresh tokens are kept in; without any, no refresh token is issued |
+| `codeLifetime` | 60 seconds | how long an authorization code is kept |
+| `accessTokenLifetime` / `idTokenLifetime` | 5 minutes each | the tokens' `exp` |
+| `refreshReuseGrace` | 30 seconds per issuer (`defaultRefreshReuseGrace`) | how long a reused refresh token answers the token it was rotated to; past it a reuse ends the family |
+| `consentPrompt` | none | asks a third-party client's consent; without one a missing consent is `consent_required` |
+| `logoutPages` | `TomDefaultOidcLogoutPages()` | the end-session endpoint's pages |
+
+Installed with `TomProtocolFeatures.install([server])`, the feature mounts its
+routes with the endpoint pipeline's (`TomProtocolFeatures.mountAll`) and claims
+the `Basic` scheme. What the reference issuer resolver needs besides:
+
+1. **Tenancy** (`TomTenancy`), whose tenants are the issuers' tenants — see
+   [tenancy.md](tenancy.md).
+2. **Each tenant's signing key** (`TomTenantKeys.generateTenantKey`, or an
+   imported one), in the tenant table `tom_tenant_signing_key` (reference
+   migration `[5]-create_tom_tenant_signing_key.sql`), its private half
+   encrypted under field encryption (`TomFieldEncryption.install` with a
+   key-encryption key) — see [Tenant Keys](#tenant-keys).
+3. **The tenant issuers** (`TomTenantIssuers.install(TomTenantIssuers.template(
+   keys: ..., issuerTemplate: 'https://id.example.com/t/{tenant}'))`), whose
+   issuer path must be `/t/<segment>`.
+4. For refresh tokens, **sessions** (`TomSessions` over `TomSqlSessionStore`,
+   the tenant table `tom_session`, migrations `[8]` and `[10]`); for a cluster,
+   **the one-time state** in `tom_protocol_state` (created on first use, or
+   migration `[9]`).
+
+### The sample
+
+`tom_core_samples/oidc_server_sample` installs the authorization server with
+the reference implementation of every hook: two tenants (`acme` at
+`/t/acme-corp` with an RS256 key, `globex` at `/t/globex-inc` with an ES256
+key), a confidential client `web` and a public client `spa` per tenant, and a
+test user `alice`, over MariaDB or PostgreSQL. Its README says how to start it
+and how to point the OpenID conformance suite at it. Its end-to-end suite
+(`test/end_to_end_test.dart`, `testkit :test --profile live-mariadb --profile
+live-postgresql`) drives it over HTTP: the two tenants' discovery documents,
+issuers and keys; the code flow with PKCE, enforced; the code exchange;
+userinfo; a refresh rotating the token and a reused one ending the family;
+client credentials; token exchange carrying `act`; introspection; revocation;
+RP-initiated logout.
 
 ## Guest logins backed by Tom UAM
 

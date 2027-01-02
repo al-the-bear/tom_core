@@ -202,6 +202,26 @@ void main() {
         contains('/t/{segment}/.well-known/openid-configuration'),
       );
     });
+
+    test('AS-03b: each issuer serves the key set its jwks_uri names, from '
+        'the issuer hook', () async {
+      final router = Router();
+      server.mountRoutes(router);
+      Future<Response> keys(String segment) => router.call(
+        Request(
+          'GET',
+          Uri.parse('https://id.example.test/t/$segment/.well-known/jwks.json'),
+        ),
+      );
+      final acme = await keys('acme');
+      expect(acme.statusCode, 200);
+      expect(acme.headers['content-type'], 'application/jwk-set+json');
+      expect(
+        jsonDecode(await acme.readAsString()),
+        await server.issuers.keySet(_acme),
+      );
+      expect((await keys('initech')).statusCode, 404);
+    });
   });
 
   group('client authentication', () {

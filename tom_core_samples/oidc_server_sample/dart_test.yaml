@@ -1,0 +1,7 @@
+# The end-to-end suite runs against a database the test profiles of
+# buildkit.yaml bring up (`testkit :test --profile live-mariadb`); without one
+# it skips. Suites run one at a time: the sample installs a process-wide
+# tenancy.
+concurrency: 1
+tags:
+  live:

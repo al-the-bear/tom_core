@@ -1,0 +1,34 @@
+# The two databases the sample runs against, one per engine, on ports of
+# their own so they sit beside the other samples' stacks. Fresh state per run:
+# the test profiles of buildkit.yaml (`testkit :test --profile live-mariadb`,
+# `--profile live-postgresql`) bring each up and remove it with its volume.
+#
+#   docker compose up -d --wait mariadb     # OIDC_DB_ENGINE=mariadb, :3342
+#   docker compose up -d --wait postgres    # OIDC_DB_ENGINE=postgresql, :5442
+services:
+  mariadb:
+    image: mariadb:12.3
+    container_name: oidc-sample-mariadb
+    ports:
+      - "3342:3306"
+    environment:
+      MARIADB_DATABASE: oidcapp
+      MARIADB_ROOT_PASSWORD: password
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  postgres:
+    image: postgres:16
+    container_name: oidc-sample-postgres
+    ports:
+      - "5442:5432"
+    environment:
+      POSTGRES_DB: oidcapp
+      POSTGRES_PASSWORD: password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d oidcapp"]
+      interval: 3s
+      timeout: 5s
+      retries: 30

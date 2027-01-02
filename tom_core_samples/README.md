@@ -184,6 +184,7 @@ capability on its own, and shares no domain with the others.
 | Project | What it is | Exercises |
 | --- | --- | --- |
 | [`multi_tenant_sample`](multi_tenant_sample/README.md) | Tenancy end to end, live on MariaDB and PostgreSQL: two tenant types with their own migration trees, tenants of shared and schema isolation, an application system table beside tenant tables, the start's migrations and version guard, a tenant onboarded at runtime, a job planned per tenant type, suspend and resume, a move and a backup, the registry read by a restarted node. | [`tom_core_server`](../tom_core_server/README.md) tenancy, db_migration, scheduling |
+| [`oidc_server_sample`](oidc_server_sample/README.md) | The OAuth 2.0 / OpenID Connect authorization server with the reference implementation of every hook: two tenants with their own issuers (`/t/<slug>`) and keys, a confidential and a public client per tenant, a test user, over MariaDB or PostgreSQL; its end-to-end suite drives the code flow with PKCE, refresh with rotation and reuse, client credentials, token exchange, userinfo, introspection, revocation and logout over HTTP; the target of the OpenID conformance suite. | [`tom_core_server`](../tom_core_server/README.md) authentication (authorization server), tenancy |
 | [`core_flutter_code_scanner_sample`](core_flutter_code_scanner_sample/README.md) | Reading QR codes and barcodes with the device camera: an adapter that implements the `TomCodeScanner` contract over the `mobile_scanner` plugin, and a screen that scans through the contract. The plugin stays in the application; the framework holds only the contract. | [`tom_core_flutter`](../tom_core_flutter/README.md) security |
 
 ---
@@ -204,6 +205,7 @@ server whose most useful seam needs no infrastructure gets a runnable file.
 | `core_flutter_acl_sample`, `core_flutter_acl_responsive` | **no — exempt** | Flutter showcase apps, as above |
 | `core_flutter_code_scanner_sample` | **no — exempt** | a Flutter app: `lib/main.dart` is the entry point, and its two suites run the adapter's mappings and the scan screen without a camera |
 | `multi_tenant_sample` | **no — exempt** | a program: `bin/multi_tenant_start.dart` is the walk-through, printing each step, and its live suite asserts it on both databases (`testkit :test --profile live-mariadb --profile live-postgresql`) |
+| `oidc_server_sample` | **no — exempt** | a server: `bin/oidc_server_start.dart` starts it, and its end-to-end suite asserts it over HTTP on both databases (`testkit :test --profile live-mariadb --profile live-postgresql`) |
 | the ten `advanced_*` packages | the three hand-written libraries and `advanced_ops_server` — yes; the other five runtimes and the generated `advanced_openapi_client` — **no, exempt** | stated per package in [the advanced family's index](README_advanced_sample.md#the-ten-packages) |
 
 An exempt row is a decision, not a gap: a sweep that finds no `example/` in one

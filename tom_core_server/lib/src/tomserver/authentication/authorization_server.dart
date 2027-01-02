@@ -47,6 +47,7 @@ import '../ratelimit/rate_limit.dart';
 import '../ratelimit/rate_limit_operations.dart';
 import 'authorization_endpoint.dart';
 import 'authorization_server_hooks.dart';
+import 'jwks_endpoint.dart';
 import 'logout_endpoint.dart';
 import 'protocol_state.dart';
 import 'sessions.dart';
@@ -172,6 +173,10 @@ class TomAuthorizationServer extends TomProtocolFeature {
     router.get(
       '/t/<segment>/${paths['discovery']}',
       (Request request, String segment) => discoveryResponse(segment),
+    );
+    router.get(
+      '/t/<segment>/${paths['jwks']}',
+      (Request request, String segment) => keySetResponse(segment),
     );
     router.post(
       '/t/<segment>/${paths['token']}',
@@ -377,6 +382,21 @@ class TomAuthorizationServer extends TomProtocolFeature {
         'cache-control': 'public, max-age=300',
       },
     );
+  }
+
+  /// The JSON Web Key Set of the issuer at [segment] — the issuer hook's
+  /// [TomOidcIssuerResolver.keySet], which its `jwks_uri` names — or 404.
+  Future<Response> keySetResponse(String segment) async {
+    final refused = await rateLimited(TomOidcOperations.discovery);
+    if (refused != null) return refused;
+    final issuer = await issuers.resolve(segment);
+    if (issuer == null) {
+      return Response.notFound(
+        'No issuer at this path.',
+        headers: {'content-type': 'text/plain; charset=utf-8'},
+      );
+    }
+    return TomJwksServer.keySetResponse(await issuers.keySet(issuer));
   }
 
   /// [issuer]'s discovery document (OpenID Connect Discovery 1.0, section 3;

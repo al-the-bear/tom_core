@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../../../../../.tom/json-schema/buildkit/buildkit.schema.json
+# buildkit configuration of oidc_server_sample
+
+project_id: TCSOIDCS
+
+tom_reflection_generator:
+  generate_for:
+    # The program is the reflection root: through the tom_core_server barrel
+    # it reaches the drivers, the migration adaptors and the framework's own
+    # reflected types. Emits bin/oidc_server_start.reflection.dart.
+    - bin/oidc_server_start.dart
+
+# The end-to-end suite (`@Tags(['live'])`) on each engine against a fresh
+# database of docker-compose.yaml; OIDC_REQUIRE_DB=1 turns a database that
+# does not answer into a failure instead of a skip:
+#
+#   testkit :test --profile live-mariadb --profile live-postgresql
+test-profiles:
+  live-mariadb:
+    description: The end-to-end suite on MariaDB (port 3342)
+    services:
+      - compose: docker-compose.yaml
+        services: [mariadb]
+        ready: {timeout: 3m}
+    env:
+      OIDC_DB_ENGINE: mariadb
+      OIDC_REQUIRE_DB: '1'
+    tags: [live]
+    all-skipped: fail
+  live-postgresql:
+    description: The end-to-end suite on PostgreSQL (port 5442)
+    services:
+      - compose: docker-compose.yaml
+        services: [postgres]
+        ready: {timeout: 3m}
+    env:
+      OIDC_DB_ENGINE: postgresql
+      OIDC_REQUIRE_DB: '1'
+    tags: [live]
+    all-skipped: fail
+  unit:
+    description: The suites that need no database
+    exclude-tags: [live]
